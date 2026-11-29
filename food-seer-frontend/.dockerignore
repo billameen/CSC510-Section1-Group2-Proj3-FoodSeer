@@ -1,0 +1,7 @@
+# Only package.json, package-lock.json, public/ and src/ go into the image build.
+node_modules/
+build/
+coverage/
+*.md
+.env
+.env.*

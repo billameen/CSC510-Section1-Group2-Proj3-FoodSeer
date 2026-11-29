@@ -1,0 +1,92 @@
+# The whole FoodSeer stack for local development:
+#
+#   cp .env.example .env     # then set APP_JWT_SECRET and FOODSEER_ADMIN_PASSWORD
+#   docker compose up --build
+#
+# App: http://localhost:3000 (log in as admin with FOODSEER_ADMIN_PASSWORD)
+# API: http://localhost:8080
+#
+# MySQL and Ollama are only reachable from the other containers, so they don't
+# clash with a MySQL or Ollama already running on your machine. Data lives in
+# named volumes; `docker compose down -v` deletes it.
+
+name: foodseer
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      # Only the backend container can reach this database.
+      MYSQL_ROOT_PASSWORD: foodseer
+      MYSQL_DATABASE: foodseer
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1 forces TCP, which MySQL only opens once its first-start
+      # setup is finished, so "healthy" means ready for the backend.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pfoodseer"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # One-shot job: downloads the chat model into the ollama volume, then exits.
+  # Later starts find it already there and finish at once. The backend doesn't
+  # wait for it; until the model is in, the chat page says the assistant is
+  # unavailable and the rest of the app works.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${FOODSEER_OLLAMA_MODEL:-qwen2.5:1.5b}"]
+    restart: "no"
+
+  backend:
+    build: ./food-seer-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/foodseer
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: foodseer
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env (cp .env.example .env, then openssl rand -hex 32)}
+      FOODSEER_ADMIN_PASSWORD: ${FOODSEER_ADMIN_PASSWORD:?Set FOODSEER_ADMIN_PASSWORD in .env}
+      FOODSEER_OLLAMA_URL: http://ollama:11434
+      FOODSEER_OLLAMA_MODEL: ${FOODSEER_OLLAMA_MODEL:-qwen2.5:1.5b}
+      APP_FITNESS_DATA_DIR: /data/fitness
+    volumes:
+      - fitness-data:/data/fitness
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./food-seer-frontend
+      args:
+        # The browser calls the backend, so this is its address on your machine.
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:8080}
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  mysql-data:
+  ollama-models:
+  fitness-data:
