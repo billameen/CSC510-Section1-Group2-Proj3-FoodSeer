@@ -78,12 +78,12 @@ public class DataInitializer {
             for (final String name : initialAllergens) {
                 allergenRepository.save(new Allergen(name));
             }
-            System.out.println("Seeded " + initialAllergens.size() + " initial allergens.");
+            logger.info("Seeded " + initialAllergens.size() + " initial allergens.");
         }
 
         // Initialize sample food data if database is empty
         if (foodRepository.count() == 0) {
-            System.out.println("Database empty - initializing sample food data...");
+            logger.info("Database empty - initializing sample food data...");
             
             List<Food> sampleFoods = new ArrayList<>();
             
@@ -193,9 +193,9 @@ public class DataInitializer {
 
             // Save all sample foods
             foodRepository.saveAll(sampleFoods);
-            System.out.println("Successfully created " + sampleFoods.size() + " sample food items with comprehensive allergen information!");
+            logger.info("Successfully created " + sampleFoods.size() + " sample food items with comprehensive allergen information!");
         } else {
-            System.out.println("Food database already contains " + foodRepository.count() + " items - skipping sample data creation.");
+            logger.info("Food database already contains " + foodRepository.count() + " items - skipping sample data creation.");
         }
     }
 }

@@ -1,4 +1,3 @@
-// java
 package FoodSeer.repositories;
 
 import FoodSeer.constant.OrderStatus;
