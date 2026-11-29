@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import FoodSeer.config.Roles;
+import FoodSeer.constant.UserRole;
 import FoodSeer.dto.RegisterRequestDto;
 import FoodSeer.dto.UpdateRoleDto;
 import FoodSeer.dto.UserPreferencesDto;
@@ -111,9 +111,9 @@ class UserControllerTest {
     void shouldUpdateUserRole() throws Exception {
         mockMvc.perform(put("/api/users/" + testUser.getId() + "/role")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(Roles.ROLE_ADMIN))))
+                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(UserRole.ADMIN.authority()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value(Roles.ROLE_ADMIN));
+                .andExpect(jsonPath("$.role").value(UserRole.ADMIN.authority()));
     }
 
     @Test
@@ -121,7 +121,7 @@ class UserControllerTest {
     void shouldNotAllowNonAdminToUpdateRole() throws Exception {
         mockMvc.perform(put("/api/users/" + testUser.getId() + "/role")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(Roles.ROLE_ADMIN))))
+                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(UserRole.ADMIN.authority()))))
                 .andExpect(status().isForbidden());
     }
 

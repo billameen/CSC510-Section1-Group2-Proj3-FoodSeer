@@ -8,9 +8,9 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
+import FoodSeer.constant.UserRole;
 import FoodSeer.entity.User;
 import jakarta.transaction.Transactional;
-import FoodSeer.config.Roles.UserRoles;
 
 @DataJpaTest
 @Transactional
@@ -31,7 +31,7 @@ public class UserRepositoryTest {
                 .username("testuser")
                 .email("test@example.com")
                 .password("password123")
-                .role(UserRoles.ROLE_CUSTOMER.name())
+                .role(UserRole.CUSTOMER.authority())
                 .build();
     }
     

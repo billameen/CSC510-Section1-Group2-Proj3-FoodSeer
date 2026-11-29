@@ -14,11 +14,9 @@ import org.springframework.stereotype.Component;
 
 import FoodSeer.constant.UserRole;
 import FoodSeer.entity.User;
-import FoodSeer.entity.Role;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.Allergen;
 import FoodSeer.repositories.UserRepository;
-import FoodSeer.repositories.RoleRepository;
 import FoodSeer.repositories.FoodRepository;
 import FoodSeer.repositories.AllergenRepository;
 
@@ -31,7 +29,6 @@ public class DataInitializer {
     private static final Logger logger = LoggerFactory.getLogger(DataInitializer.class);
 
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
     private final FoodRepository foodRepository;
     private final AllergenRepository allergenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -41,12 +38,10 @@ public class DataInitializer {
     private String adminPassword;
 
     public DataInitializer(UserRepository userRepository,
-                           RoleRepository roleRepository,
                            FoodRepository foodRepository,
                            AllergenRepository allergenRepository,
                            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
         this.foodRepository = foodRepository;
         this.allergenRepository = allergenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -54,13 +49,6 @@ public class DataInitializer {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
-        // Ensure roles exist
-        for (final UserRole role : UserRole.values()) {
-            if (roleRepository.findByName(role.authority()) == null) {
-                roleRepository.save(new Role(null, role.authority()));
-            }
-        }
-
         // Create the default admin only if there is none. An existing admin's
         // password is never touched here; change it from the app instead.
         if (userRepository.findByUsername("admin").isEmpty()) {
