@@ -72,42 +72,54 @@ The frontend will start on `http://localhost:3000`
 
 ## Backend Setup
 
-### 1. Configure MySQL Database
+### 1. Start MySQL
 
-Make sure MySQL is running on your machine. The application will automatically create the database if it doesn't exist.
+Make sure MySQL 8 is running on your machine. The backend creates its
+database on first start if it doesn't exist.
 
-Default configuration:
-- Database: `users`
-- Host: `localhost:3306`
-- Username: `root`
-- Password: `` (empty)
+### 2. Create your .env file
 
-If your MySQL setup is different, update `food-seer-backend/src/main/resources/application.properties`
-
-### 2. Create and update application.properties file
-
-At the following path you will find a template file: food-seer-backend/src/main/resources/application.properties.template
-
-Use this template and make a copy in the same folder called application.properties
-
-Inside of this newly created application.properties file change the following
-- spring.datasource.password: To whatever you have your MySQL password set to
-- app.jwt-secret: Using https://emn178.github.io/online-tools/sha256.html make a jwt secret
-
-The default admin password is not in this file. Set it as an environment
-variable before the first start, and the `admin` account is created with it:
+All local settings and secrets live in one file, `.env` at the repo root. It
+is gitignored, so it never gets committed. From the repo root:
 
 ```bash
-# macOS / Linux
-export FOODSEER_ADMIN_PASSWORD='choose-a-password'
-# Windows Command Prompt
-set FOODSEER_ADMIN_PASSWORD=choose-a-password
-# Windows PowerShell
-$env:FOODSEER_ADMIN_PASSWORD = 'choose-a-password'
+cp .env.example .env
 ```
 
-It is only used when no `admin` account exists yet, and it is never printed in
-the logs. If an admin already exists, its password is left alone.
+Then open `.env` and fill in:
+
+- `APP_JWT_SECRET`: signs login tokens. Generate one with `openssl rand -hex 32`.
+  The backend refuses to start without it.
+- `FOODSEER_ADMIN_PASSWORD`: the password for the `admin` account, which is
+  created on first start. It is only used when no `admin` account exists yet,
+  and it is never printed in the logs. If an admin already exists, its
+  password is left alone.
+- `SPRING_DATASOURCE_PASSWORD`: your MySQL password, if it has one.
+
+The other values have working defaults:
+
+| Variable | Default | What it does |
+| :- | :- | :- |
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/foodseer?createDatabaseIfNotExist=true` | Which MySQL database to use |
+| `SPRING_DATASOURCE_USERNAME` | `root` | MySQL user |
+| `FOODSEER_OLLAMA_URL` | `http://localhost:11434` | Where Ollama listens |
+| `FOODSEER_OLLAMA_MODEL` | `qwen2.5:1.5b` | Which pulled model to use |
+| `APP_FITNESS_DATA_DIR` | `~/.foodseer/fitness-data` | Where per-user fitness files are kept |
+
+The backend reads `.env` when you start it from `food-seer-backend` or from
+the repo root. An environment variable of the same name wins over `.env`, so
+you can also `export` any of them in your shell instead. The defaults are in
+`food-seer-backend/src/main/resources/application.properties`, which is
+tracked in git; don't put secrets in it.
+
+**Upgrading from the old template setup:** if you made your own
+`application.properties` from `application.properties.template`, move your
+MySQL password and JWT secret into `.env`. Git replaces your local copy with
+the tracked one when you pull. The old default database was named `users`;
+to keep using it, set
+`SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/users?createDatabaseIfNotExist=true`.
+You can delete any `src/test/resources/application.properties` you copied for
+tests: they now use `src/test/resources/application-default.properties`.
 
 ### 3. How to Set Up Ollama
 
@@ -139,7 +151,7 @@ ollama pull qwen2.5:1.5b
 
 This will download the model (~1GB). Wait for it to complete. This is the
 model the backend asks for by default; if you pull a different one, set
-`foodseer.ollama.model` to match (see Step 4).
+`FOODSEER_OLLAMA_MODEL` in `.env` to match (see Step 4).
 
 #### Step 3: Start Ollama Server
 
@@ -161,14 +173,13 @@ The server will run on `http://localhost:11434` by default.
 #### Step 4 (optional): Point the backend at a different Ollama or model
 
 The defaults work with the steps above, so most people can skip this. To
-change them, add any of these to `application.properties`, or set the
-environment variable instead:
+change them, set any of these in `.env` (or as an environment variable):
 
-| Property | Environment variable | Default | What it does |
-| :- | :- | :- | :- |
-| `foodseer.ollama.url` | `FOODSEER_OLLAMA_URL` | `http://localhost:11434` | Where Ollama listens |
-| `foodseer.ollama.model` | `FOODSEER_OLLAMA_MODEL` | `qwen2.5:1.5b` | Which pulled model to use |
-| `foodseer.ollama.timeout-ms` | `FOODSEER_OLLAMA_TIMEOUTMS` | `60000` | Longest wait for an answer, in milliseconds |
+| Variable | Default | What it does |
+| :- | :- | :- |
+| `FOODSEER_OLLAMA_URL` | `http://localhost:11434` | Where Ollama listens |
+| `FOODSEER_OLLAMA_MODEL` | `qwen2.5:1.5b` | Which pulled model to use |
+| `FOODSEER_OLLAMA_TIMEOUTMS` | `60000` | Longest wait for an answer, in milliseconds |
 
 If Ollama is down, too slow, or missing the model, `POST /api/chat` answers
 503 and the chat page says the assistant is unavailable. The rest of the app
@@ -198,7 +209,7 @@ You can test the login endpoint:
 ```bash
 curl -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}'
+  -d '{"username":"admin","password":"your-FOODSEER_ADMIN_PASSWORD"}'
 ```
 
 ## Using the Application
@@ -255,7 +266,7 @@ curl -X POST http://localhost:8080/auth/login \
 ```json
 {
   "username": "admin",
-  "password": "admin123"
+  "password": "your-FOODSEER_ADMIN_PASSWORD"
 }
 ```
 
@@ -399,7 +410,7 @@ Solutions:
   sudo systemctl start mysql
   # On Windows: Start MySQL service from Services panel
   ```
-- Check database credentials in `application.properties`
+- Check the `SPRING_DATASOURCE_*` settings in `.env`
 - Ensure database exists and user has proper permissions
 - Verify MySQL is listening on port 3306
 
@@ -478,13 +489,13 @@ Solutions:
 Solutions:
 - Verify backend is running
 - Check that admin user was created (check logs)
-- Verify API_BASE_URL in `src/services/api.js`
+- Check that the frontend calls the right backend: `REACT_APP_API_URL`, default `http://localhost:8080` (see `src/services/api.js`)
 - Check browser console and network tab
 - Test login endpoint directly:
   ```bash
   curl -X POST http://localhost:8080/auth/login \
     -H "Content-Type: application/json" \
-    -d '{"username":"admin","password":"admin123"}'
+    -d '{"username":"admin","password":"your-FOODSEER_ADMIN_PASSWORD"}'
   ```
 
 ### Chatbot-Specific Issues
@@ -526,7 +537,9 @@ For questions or issues:
 git clone https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer.git
 cd CSC510-Section1-Group2-Proj3-FoodSeer
 
-# 2. Setup MySQL database
+# 2. Start MySQL, then create .env and fill in APP_JWT_SECRET
+#    (openssl rand -hex 32) and FOODSEER_ADMIN_PASSWORD
+cp .env.example .env
 
 # 3. Install and start Ollama
 ollama pull qwen2.5:1.5b
@@ -543,7 +556,7 @@ npm start
 
 # 6. Access application
 # http://localhost:3000
-# Login: admin / admin123
+# Login: admin / your FOODSEER_ADMIN_PASSWORD
 ```
 
 

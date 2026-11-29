@@ -92,15 +92,6 @@ jobs:
           fi
           google-chrome --version
 
-      - name: Copy application.properties (template → actual)
-        run: |
-          if [ -f food-seer-backend/src/main/resources/application.properties.template ]; then
-            cp food-seer-backend/src/main/resources/application.properties.template food-seer-backend/src/main/resources/application.properties
-          fi
-          if [ -f food-seer-backend/src/test/resources/application.properties.template ]; then
-            cp food-seer-backend/src/test/resources/application.properties.template food-seer-backend/src/test/resources/application.properties
-          fi
-
       - name: Build & Run Tests with Coverage
         run: |
           cd food-seer-backend

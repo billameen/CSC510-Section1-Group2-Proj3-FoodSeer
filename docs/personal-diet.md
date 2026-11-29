@@ -54,4 +54,4 @@ Example meal log:
 | Endpoints | `UserController.java` (budget, meal log, history, preferences), `FoodController.java` (within-budget menu), `AllergenController.java` |
 | Customer page | `food-seer-frontend/src/pages/PersonalDiet.js` |
 | History page | `food-seer-frontend/src/pages/CalorieHistory.js` |
-| Mock fitness data | `food-seer-backend/fitness-data/<username>.json`, generated via `food-seer-backend/scripts/generate_fitness_data.py` |
+| Mock fitness data | `<username>.json` in `~/.foodseer/fitness-data` (`APP_FITNESS_DATA_DIR` changes it). Registration writes one for each new customer; `food-seer-backend/scripts/generate_fitness_data.py <username>` writes one for any existing account, such as `admin` |

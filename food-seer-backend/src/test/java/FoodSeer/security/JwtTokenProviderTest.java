@@ -104,4 +104,29 @@ class JwtTokenProviderTest {
         }
     }
 
+    @Test
+    void startupCheckAcceptsTheTestSecret() {
+        assertDoesNotThrow(() -> jwtTokenProvider.checkSecret());
+    }
+
+    @Test
+    void startupCheckRejectsAMissingSecret() {
+        for (final String missing : new String[] { null, "", "   " }) {
+            ReflectionTestUtils.setField(jwtTokenProvider, "jwtSecret", missing);
+
+            final IllegalStateException e = assertThrows(IllegalStateException.class,
+                    () -> jwtTokenProvider.checkSecret());
+            assertTrue(e.getMessage().contains("APP_JWT_SECRET is not set"));
+        }
+    }
+
+    @Test
+    void startupCheckRejectsAShortSecret() {
+        ReflectionTestUtils.setField(jwtTokenProvider, "jwtSecret", "too-short");
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> jwtTokenProvider.checkSecret());
+        assertTrue(e.getMessage().contains("too short"));
+    }
+
 }
