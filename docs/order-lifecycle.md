@@ -61,7 +61,7 @@ Statuses are sent as `Placed`, `Claimed`, `Picked Up`, `Delivered` and `Cancelle
 
 ## Upgrading an existing database
 
-No migration script is needed. With `ddl-auto=update`, Hibernate adds the new columns (`version`, `active` on foods and users, and the `order_lines` table) with defaults. Old status strings such as `Picked Up` are read as-is. A row with no status is read as Delivered if it was fulfilled and Placed otherwise, and it is written back as the enum name the next time it changes. Orders placed before this milestone have no line snapshot, so they show their foods as they are now.
+When this milestone shipped, the schema was still managed by `ddl-auto=update`, so no migration script was needed: Hibernate added the new columns (`version`, `active` on foods and users, and the `order_lines` table) with defaults. Old status strings such as `Picked Up` are read as-is. A row with no status is read as Delivered if it was fulfilled and Placed otherwise, and it is written back as the enum name the next time it changes. Orders placed before this milestone have no line snapshot, so they show their foods as they are now. Since Milestone 5 the schema is managed by Flyway; see [INSTALL.md](../INSTALL.md#database-migrations).
 
 ## Tests
 

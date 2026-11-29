@@ -130,7 +130,7 @@ PIT kills 100% of mutants in `OrderStateMachine`, `OrderEventRecorder`, `OutboxD
 
 ## Database
 
-`ddl-auto=update` creates the two new tables. Once Milestone 5 adds Flyway, they move into a migration; `docs/sql/m6-order-events-and-outbox.sql` has the DDL ready.
+The two tables, `order_events` and `outbox_events`, are part of the Flyway baseline, `food-seer-backend/src/main/resources/db/migration/V1__baseline.sql` (Milestone 5). Before that, `ddl-auto=update` created them.
 
 ## Limits
 
