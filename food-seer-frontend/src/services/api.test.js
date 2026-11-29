@@ -1,4 +1,4 @@
-import { request, login, deleteUser, cancelOrder, sendChatMessage } from './api';
+import { request, login, deleteUser, cancelOrder, sendChatMessage, resolveApiBaseUrl } from './api';
 
 const jsonResponse = (status, body) => ({
   ok: status >= 200 && status < 300,
@@ -158,5 +158,17 @@ describe('request()', () => {
       status: 503,
       message: 'The food assistant is unavailable right now.',
     });
+  });
+});
+
+describe('resolveApiBaseUrl()', () => {
+  test('falls back to the local backend when REACT_APP_API_URL is unset or empty', () => {
+    expect(resolveApiBaseUrl(undefined)).toBe('http://localhost:8080');
+    expect(resolveApiBaseUrl('')).toBe('http://localhost:8080');
+  });
+
+  test('uses REACT_APP_API_URL without a trailing slash', () => {
+    expect(resolveApiBaseUrl('https://api.example.test')).toBe('https://api.example.test');
+    expect(resolveApiBaseUrl('https://api.example.test/')).toBe('https://api.example.test');
   });
 });
