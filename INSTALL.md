@@ -513,7 +513,7 @@ Solutions:
 ## Getting Help
 
 For questions or issues:
-1. Check the [GitHub Issues](https://github.com/NovaCorz/CSC510/issues)
+1. Check the [GitHub Issues](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/issues)
 2. Check the demo video linked in the README
 3. Review contribution guidelines before submitting PRs
 
@@ -523,8 +523,8 @@ For questions or issues:
 
 ```bash
 # 1. Clone repo
-git clone https://github.com/NovaCorz/CSC510.git
-cd CSC510
+git clone https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer.git
+cd CSC510-Section1-Group2-Proj3-FoodSeer
 
 # 2. Setup MySQL database
 
@@ -536,7 +536,7 @@ ollama serve
 cd food-seer-backend
 mvn spring-boot:run
 
-# 5. Start frontend (in new terminal)
+# 5. Start frontend (in a new terminal, from the repo root)
 cd food-seer-frontend
 npm install
 npm start
