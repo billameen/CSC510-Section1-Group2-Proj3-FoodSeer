@@ -42,67 +42,42 @@ Before you begin, please take a moment to read our [Code of Conduct](CODE_OF_CON
 
 To maintain code quality across the Food Seer project, please follow these coding standards for both backend (Java) and frontend (JavaScript/React) development:
 
-### Backend (Java) Standards
+These are the checks the project actually runs. CI
+(`.github/workflows/run-tests.yml`) runs all of them on every push and pull
+request, so run them locally first.
 
-- **Code Formatting**: We use **Google Java Format** for consistent code style. Format your code before submitting:
+### Backend (Java)
+
 ```bash
-# Using Maven plugin
-mvn com.coveo:fmt-maven-plugin:format
-
-# Or download and use google-java-format JAR
-java -jar google-java-format.jar --replace $(find . -name "*.java")
+cd food-seer-backend
+mvn test           # unit and integration tests on MySQL (see INSTALL.md#testing)
+mvn test -Pe2e     # Selenium tests; needs the frontend running on :3000
 ```
 
-- **Linting**: We use **Checkstyle** to enforce Java coding conventions. Run Checkstyle locally and resolve any reported issues:
-```bash
-# Using Maven
-mvn checkstyle:check
+- Follow the style of the file you are editing; there is no formatter or
+  linter configured for Java.
+- Follow Java naming conventions (camelCase for methods and variables,
+  PascalCase for classes) and use meaningful names.
+- Give public classes and methods a Javadoc comment that says what they do
+  and why.
+- Change the database schema only through a new Flyway migration in
+  `src/main/resources/db/migration` (see INSTALL.md#database-migrations);
+  never edit a merged one.
 
-# View the report
-open target/site/checkstyle.html
+### Frontend (JavaScript/React)
+
+```bash
+cd food-seer-frontend
+npm ci                                          # install the locked versions
+npm test -- --watchAll=false                    # Jest
+CI=true npm run build                           # build; ESLint warnings fail it, as in CI
 ```
 
-- **Static Analysis**: **SpotBugs** is used to identify potential bugs and code quality issues:
-```bash
-# Using Maven
-mvn spotbugs:check
-
-# Generate GUI report
-mvn spotbugs:gui
-```
-
-- **Code Quality Standards**:
-  - Follow Java naming conventions (camelCase for methods/variables, PascalCase for classes)
-  - Maximum method complexity: 10 (cyclomatic complexity)
-  - Maximum line length: 120 characters
-  - All public methods must have Javadoc comments
-  - Use meaningful variable and method names
-
-### Frontend (JavaScript/React) Standards
-
-- **Code Formatting**: We use **Prettier** for automatic formatting. Run Prettier before submitting your code:
-```bash
-# Format all files
-npm run format
-
-# Or run Prettier directly
-npx prettier --write "src/**/*.{js,jsx,ts,tsx,json,css,md}"
-```
-
-- **Linting**: We use **ESLint** to enforce code quality and catch potential errors:
-```bash
-# Run ESLint
-npm run lint
-
-# Fix auto-fixable issues
-npm run lint:fix
-```
-
-- **Type Checking** (if using TypeScript):
-```bash
-# Run type checking
-npm run type-check
-```
+- ESLint runs as part of `npm start` and `npm run build` (Create React App's
+  `react-app` config). CI treats every warning as an error, so fix warnings
+  instead of leaving them.
+- If you add or upgrade a package, commit the updated `package-lock.json` and
+  list the package in THIRD_PARTY_LIBRARIES.md.
 
 ---
 

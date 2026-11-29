@@ -112,7 +112,7 @@ Drivers have autonomy over their deliveries and earnings visibility.
 - **Ollama-powered AI chatbot** for conversational food suggestions, using the local `qwen2.5:1.5b` model by default (see [INSTALL.md](INSTALL.md#3-how-to-set-up-ollama))  
 - **Clean, tab-based UI** for seamless navigation between ordering, recommendations, and account features  
 - **Back-end systems** for inventory, ordering, session management, and user accounts  
-- **Automated tests**: 863 backend unit tests (94% line coverage) and 86 frontend Jest tests (32% line coverage); see [Code Coverage](#-code-coverage)  
+- **Automated tests**: 864 backend unit tests (94% line coverage), 35 browser tests, and 88 frontend Jest tests (32% line coverage); see [Code Coverage](#-code-coverage)  
 
 ---
 
@@ -138,7 +138,14 @@ To set up the project locally, follow these steps.
 ```bash
 git clone https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer.git
 ```
-Choose Your Installation Method. Detailed instructions are available in [INSTALL.md](INSTALL.md).
+Then, with Docker installed:
+
+```bash
+cp .env.example .env          # set APP_JWT_SECRET and FOODSEER_ADMIN_PASSWORD in it
+docker compose up --build     # app on http://localhost:3000
+```
+
+[INSTALL.md](INSTALL.md) has the details, and a manual setup without Docker.
 
 ---
 
@@ -201,10 +208,10 @@ Measured on November 29, 2026:
 
 | Suite | Tests | Lines | Branches | How to reproduce |
 | :- | -: | -: | -: | :- |
-| Backend (JaCoCo) | 863 | 94.1% | 87.0% | `cd food-seer-backend && mvn test -Dtest='!FoodSeer.frontend.**' -Dsurefire.failIfNoSpecifiedTests=false`; report in `target/site/jacoco/` |
-| Frontend (Jest) | 86 | 32.4% | 27.1% | `cd food-seer-frontend && CI=true npx react-scripts test --coverage --watchAll=false` |
+| Backend (JaCoCo) | 864 | 94.1% | 87.1% | `cd food-seer-backend && mvn test`; report in `target/site/jacoco/` |
+| Frontend (Jest) | 88 | 32.5% | 27.2% | `cd food-seer-frontend && npm test -- --coverage --watchAll=false` |
 
-The backend run uses the same H2 settings as CI (`.github/workflows/run-tests.yml`) and leaves out the Selenium tests in `src/test/java/FoodSeer/frontend/`, which drive the running app in a browser and need the full stack up.
+`mvn test` leaves out the Selenium tests (tagged `e2e`, run with `mvn test -Pe2e`), which drive the running app in a browser. CI uploads both reports to Codecov on every push, so the badge above has the current numbers.
 
 ---
 

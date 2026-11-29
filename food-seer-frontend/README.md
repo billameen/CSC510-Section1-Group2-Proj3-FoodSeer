@@ -6,14 +6,19 @@ setup, including the backend it talks to, is in [INSTALL.md](../INSTALL.md).
 ## Scripts
 
 ```bash
-npm install      # once
+npm ci           # once; installs the versions in package-lock.json
 npm start        # dev server on http://localhost:3000
 npm test         # Jest in watch mode; CI=true npm test runs once
 npm run build    # production build in build/
 ```
 
-The app calls the backend at `API_BASE_URL` in `src/services/api.js`
-(`http://localhost:8080`).
+The app calls the backend at `REACT_APP_API_URL`, default
+`http://localhost:8080` (see `src/services/api.js`). It is read when the dev
+server starts or the app is built: `REACT_APP_API_URL=http://host:8080 npm start`,
+or put it in `food-seer-frontend/.env.local`.
+
+`Dockerfile` builds the app and serves it with nginx (`nginx.conf`); the root
+`docker-compose.yml` uses it.
 
 ## Layout
 
