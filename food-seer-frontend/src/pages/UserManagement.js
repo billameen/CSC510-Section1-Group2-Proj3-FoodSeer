@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllUsers, updateUserRole, deleteUser, getCurrentUser, createUser } from '../services/api';
 
@@ -13,7 +13,7 @@ const UserManagement = () => {
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       const user = await getCurrentUser();
       setCurrentUserId(user.id);
@@ -33,11 +33,11 @@ const UserManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
   const handleEditRole = (user) => {
     setEditingUser(user);

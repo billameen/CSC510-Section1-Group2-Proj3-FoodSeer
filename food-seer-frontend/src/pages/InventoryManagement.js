@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllFoods, createFood, updateFood, deleteFood, getCurrentUser, getAllergens } from '../services/api';
 
@@ -21,7 +21,7 @@ const InventoryManagement = () => {
   const [currentUser, setCurrentUser] = useState(null);
   const navigate = useNavigate();
 
-  const fetchFoods = async () => {
+  const fetchFoods = useCallback(async () => {
     try {
       const user = await getCurrentUser();
       setCurrentUser(user);
@@ -41,11 +41,11 @@ const InventoryManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     fetchFoods();
-  }, []);
+  }, [fetchFoods]);
 
   useEffect(() => {
     getAllergens()

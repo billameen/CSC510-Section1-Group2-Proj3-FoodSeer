@@ -215,7 +215,6 @@ const Quiz = () => {
     let scored = safeFoods.map(food => {
       let score = 0;
       const foodName = food.foodName.toLowerCase();
-      const foodAllergies = (food.allergies || []).map(a => a.toLowerCase());
 
       // Category matching
       if (userAnswers.category === 'beverage' && 

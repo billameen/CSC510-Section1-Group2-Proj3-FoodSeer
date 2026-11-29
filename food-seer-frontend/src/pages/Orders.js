@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   getMyOrders,
@@ -46,15 +46,7 @@ const Orders = () => {
   
   const navigate = useNavigate();
 
-  useEffect(() => {
-    fetchOrders();
-  }, [navigate]);
-
-  // Status changes (claimed, on the way, delivered) and new safety notices
-  // appear without a refresh.
-  useLiveRefresh(['order.event', 'safety.notice'], () => fetchOrders());
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       const userData = await getCurrentUser(); // Verify authentication
       setCurrentUser(userData);
@@ -70,7 +62,15 @@ const Orders = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  // Status changes (claimed, on the way, delivered) and new safety notices
+  // appear without a refresh.
+  useLiveRefresh(['order.event', 'safety.notice'], () => fetchOrders());
 
   // The customer's own allergies first (most relevant to what they'd actually
   // be reporting a reaction to), then the generic examples, deduplicated

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   getUnfulfilledOrders,
@@ -21,7 +21,7 @@ const OrderManagement = () => {
   const [allergyStatus, setAllergyStatus] = useState({});
   const navigate = useNavigate();
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       const user = await getCurrentUser();
 
@@ -64,11 +64,11 @@ const OrderManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+  }, [fetchOrders]);
 
   // New orders, claims, pickups and cancels show up without a refresh.
   useLiveRefresh(['order.event'], fetchOrders);
