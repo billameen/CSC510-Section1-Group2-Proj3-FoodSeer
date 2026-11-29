@@ -14,6 +14,10 @@
 **/.vscode/
 **/.idea/
 **/*.iml
+**/.classpath
+**/.project
+**/.settings/
+**/.factorypath
 
 # OS files
 **/.DS_Store
