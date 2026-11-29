@@ -7,9 +7,8 @@ food-seer-backend/src/test/resources/application.properties
 # ~/.foodseer/fitness-data (app.fitness-data-dir)
 food-seer-backend/fitness-data/
 
-# Node modules
+# Node modules (package-lock.json is tracked, so npm ci installs the same versions everywhere)
 **/node_modules/
-**/package-lock.json
 
 # Build outputs
 **/target/
