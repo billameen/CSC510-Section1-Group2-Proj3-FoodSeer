@@ -147,7 +147,20 @@ public class OpsService {
         final LocalDateTime from = window.from( now );
         final long targetSeconds = props.targetMinutes() * 60L;
 
-        final OpsStatsRepository.Counts c = stats.totals( from, now, targetSeconds );
+        // Sparklines: always the last 7 days. Read first, because for today
+        // and 7d the window is exactly some of these days, so the totals are
+        // the sum of their rows and need no query of their own.
+        final LocalDate today = now.toLocalDate();
+        final LocalDate firstDay = today.minusDays( 6 );
+        final List<OpsStatsRepository.DayRow> days = stats.daily( firstDay.atStartOfDay(), now, targetSeconds );
+
+        final OpsStatsRepository.Counts c = switch ( window ) {
+            case TODAY -> days.stream().filter( d -> d.day().equals( today ) ).map( OpsStatsRepository.DayRow::counts )
+                    .reduce( OpsStatsRepository.Counts.NONE, OpsStatsRepository.Counts::plus );
+            case D7 -> days.stream().map( OpsStatsRepository.DayRow::counts )
+                    .reduce( OpsStatsRepository.Counts.NONE, OpsStatsRepository.Counts::plus );
+            case H24 -> stats.totals( from, now, targetSeconds );
+        };
         final List<StageStat> stages = stats.stageStats( from, now );
         final Double avgDelivery = stages.stream().filter( s -> "total".equals( s.stage() ) ).findFirst()
                 .map( StageStat::avgSeconds ).orElse( null );
@@ -163,16 +176,13 @@ public class OpsService {
         statusCounts.put( OrderStatus.DELIVERED.label(), c.delivered() );
         statusCounts.put( OrderStatus.CANCELLED.label(), c.cancelled() );
 
-        final LocalDate today = now.toLocalDate();
         final Map<LocalDate, long[]> hourly = stats.ordersPerHour( today.minusDays( 1 ).atStartOfDay(), now );
         final OrdersPerHour perHour = new OrdersPerHour( hourly.getOrDefault( today, new long[24] ),
                 hourly.getOrDefault( today.minusDays( 1 ), new long[24] ) );
 
-        // Sparklines: always the last 7 days, with empty days filled in.
-        final LocalDate firstDay = today.minusDays( 6 );
+        // Empty days are filled in, so there are always 7 points.
         final Map<LocalDate, DayStat> byDay = new LinkedHashMap<>();
-        stats.daily( firstDay.atStartOfDay(), now, targetSeconds )
-                .forEach( row -> byDay.put( row.day(), row.toStat() ) );
+        days.forEach( row -> byDay.put( row.day(), row.toStat() ) );
         final List<DayStat> daily = new ArrayList<>();
         for ( LocalDate d = firstDay; !d.isAfter( today ); d = d.plusDays( 1 ) ) {
             daily.add( byDay.getOrDefault( d,

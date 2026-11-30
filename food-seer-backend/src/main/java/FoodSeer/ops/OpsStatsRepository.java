@@ -26,17 +26,27 @@ import FoodSeer.dto.OpsSummaryDto.StageStat;
  * than by loading orders into Java.
  *
  * <p>
- * Every query starts from the same two CTEs ({@link #STAGES}):
- * <ol>
- * <li><b>placed</b>: the orders with a PLACED event in [from, to). This is
- * the only part that filters order_events by time, and it is what
- * idx_order_events_type_time (V3) serves. Orders from before Milestone 6 only
- * have an IMPORTED event, with no real stage times, so they never get in.</li>
- * <li><b>stages</b>: one row per such order with the time of each stage, from
- * MIN(CASE WHEN type = ... THEN occurred_at END) ... GROUP BY order_id. It
- * keys on the event type, not to_status, because an ALLERGY_ACKNOWLEDGED
- * event repeats the order's current status.</li>
- * </ol>
+ * Every stats query starts from one CTE ({@link #STAGES}) that reduces
+ * order_events to one row per order with the time of each stage:
+ * MIN(CASE WHEN type = ... THEN occurred_at END) ... GROUP BY order_id, keeping
+ * the orders whose PLACED time is in [from, to). It keys on the event type,
+ * not to_status, because an ALLERGY_ACKNOWLEDGED event repeats the order's
+ * current status. Orders from before Milestone 6 only have an IMPORTED event,
+ * so their placed_at is NULL and they never get in.
+ * </p>
+ *
+ * <p>
+ * Two indexes make it fast (V4, checked with EXPLAIN ANALYZE in
+ * docs/command-center.md). A subquery finds the smallest order id placed in
+ * the window with a covering range scan of idx_order_events_type_time
+ * (type, occurred_at, order_id); no order with a smaller id can be in the
+ * window, so the GROUP BY only reads idx_order_events_order
+ * (order_id, type, occurred_at) from there on, as a covering range scan that
+ * streams into the aggregate with no temporary table. An empty window finds no
+ * id and reads nothing.
+ * </p>
+ *
+ * <p>
  * MySQL has no PERCENTILE_CONT, so p90 is the nearest-rank percentile: sort
  * the durations with ROW_NUMBER() and take the row at CEIL(0.9 * n).
  * </p>
@@ -44,27 +54,34 @@ import FoodSeer.dto.OpsSummaryDto.StageStat;
 @Repository
 public class OpsStatsRepository {
 
-    /** The shared CTEs. Parameters: :from, :to. */
+    /**
+     * The shared CTE: one row per order placed in [:from, :to), with the time
+     * of each stage. See the class comment for why it is shaped this way.
+     */
     static final String STAGES = """
-            WITH placed AS (
-                SELECT order_id, MIN(occurred_at) AS placed_at
+            WITH stages AS (
+                SELECT order_id,
+                       MIN(CASE WHEN type = 'PLACED'    THEN occurred_at END) AS placed_at,
+                       MIN(CASE WHEN type = 'CLAIMED'   THEN occurred_at END) AS claimed_at,
+                       MIN(CASE WHEN type = 'PICKED_UP' THEN occurred_at END) AS picked_up_at,
+                       MIN(CASE WHEN type = 'DELIVERED' THEN occurred_at END) AS delivered_at,
+                       MIN(CASE WHEN type = 'CANCELLED' THEN occurred_at END) AS cancelled_at
                 FROM order_events
-                WHERE type = 'PLACED' AND occurred_at >= :from AND occurred_at < :to
+                WHERE order_id >= (SELECT COALESCE(MIN(order_id), 9223372036854775807)
+                                   FROM order_events
+                                   WHERE type = 'PLACED' AND occurred_at >= :from AND occurred_at < :to)
                 GROUP BY order_id
-            ),
-            stages AS (
-                SELECT p.order_id, p.placed_at,
-                       MIN(CASE WHEN e.type = 'CLAIMED'   THEN e.occurred_at END) AS claimed_at,
-                       MIN(CASE WHEN e.type = 'PICKED_UP' THEN e.occurred_at END) AS picked_up_at,
-                       MIN(CASE WHEN e.type = 'DELIVERED' THEN e.occurred_at END) AS delivered_at,
-                       MIN(CASE WHEN e.type = 'CANCELLED' THEN e.occurred_at END) AS cancelled_at
-                FROM placed p
-                JOIN order_events e ON e.order_id = p.order_id
-                GROUP BY p.order_id, p.placed_at
+                HAVING placed_at >= :from AND placed_at < :to
             )
             """;
 
-    /** Average and p90 per stage. Stage codes are short so UNION typing can't truncate them. */
+    /**
+     * Average and p90 per stage. Durations are counted and averaged with a
+     * plain GROUP BY; ROW_NUMBER() sorts them, and the join picks the row at
+     * CEIL(0.9 * n). (A COUNT(*) OVER window instead of the GROUP BY made
+     * MySQL buffer and re-sort every duration.) Stage codes are short so the
+     * UNION's column type can't truncate them.
+     */
     static final String STAGE_STATS = STAGES + """
             , durations AS (
                 SELECT 'claim' AS stage, TIMESTAMPDIFF(SECOND, placed_at, claimed_at) AS d
@@ -79,16 +96,15 @@ public class OpsStatsRepository {
                 SELECT 'total', TIMESTAMPDIFF(SECOND, placed_at, delivered_at)
                   FROM stages WHERE delivered_at IS NOT NULL
             ),
+            totals AS (
+                SELECT stage, COUNT(*) AS n, AVG(d) AS avg_s FROM durations GROUP BY stage
+            ),
             ranked AS (
-                SELECT stage, d,
-                       ROW_NUMBER() OVER (PARTITION BY stage ORDER BY d) AS rn,
-                       COUNT(*)     OVER (PARTITION BY stage)            AS n
-                FROM durations
+                SELECT stage, d, ROW_NUMBER() OVER (PARTITION BY stage ORDER BY d) AS rn FROM durations
             )
-            SELECT stage, COUNT(*) AS n, AVG(d) AS avg_s,
-                   MAX(CASE WHEN rn = CEIL(0.9 * n) THEN d END) AS p90_s
-            FROM ranked
-            GROUP BY stage
+            SELECT t.stage, t.n, t.avg_s, r.d AS p90_s
+            FROM totals t
+            JOIN ranked r ON r.stage = t.stage AND r.rn = CEIL(0.9 * t.n)
             """;
 
     /** Headline counts. Extra parameter: :targetSeconds. */
@@ -117,6 +133,10 @@ public class OpsStatsRepository {
                                 AND TIMESTAMPDIFF(SECOND, s.placed_at, s.delivered_at) <= :targetSeconds), 0) AS on_time,
                    AVG(CASE WHEN s.delivered_at IS NOT NULL
                             THEN TIMESTAMPDIFF(SECOND, s.placed_at, s.delivered_at) END) AS avg_delivery_s,
+                   COALESCE(SUM(s.delivered_at IS NULL AND s.cancelled_at IS NULL AND s.claimed_at IS NULL), 0) AS open_placed,
+                   COALESCE(SUM(s.delivered_at IS NULL AND s.cancelled_at IS NULL AND s.claimed_at IS NOT NULL
+                                AND s.picked_up_at IS NULL), 0) AS open_claimed,
+                   COALESCE(SUM(s.delivered_at IS NULL AND s.cancelled_at IS NULL AND s.picked_up_at IS NOT NULL), 0) AS open_picked_up,
                    COALESCE(SUM(CASE WHEN s.cancelled_at IS NULL THEN o.cost END), 0) AS revenue
             FROM stages s
             LEFT JOIN orders o ON o.id = s.order_id
@@ -124,17 +144,12 @@ public class OpsStatsRepository {
             ORDER BY day
             """;
 
-    /** Orders placed per (day, hour). Only needs the placed CTE. */
+    /** Orders placed per (day, hour): a covering range scan of the PLACED rows. */
     static final String HOURLY = """
-            WITH placed AS (
-                SELECT order_id, MIN(occurred_at) AS placed_at
-                FROM order_events
-                WHERE type = 'PLACED' AND occurred_at >= :from AND occurred_at < :to
-                GROUP BY order_id
-            )
-            SELECT DATE(placed_at) AS day, HOUR(placed_at) AS hour, COUNT(*) AS orders
-            FROM placed
-            GROUP BY DATE(placed_at), HOUR(placed_at)
+            SELECT DATE(occurred_at) AS day, HOUR(occurred_at) AS hour, COUNT(*) AS orders
+            FROM order_events
+            WHERE type = 'PLACED' AND occurred_at >= :from AND occurred_at < :to
+            GROUP BY DATE(occurred_at), HOUR(occurred_at)
             """;
 
     /** The five most ordered dishes; order_lines has one row per unit. */
@@ -238,7 +253,10 @@ public class OpsStatsRepository {
         return jdbc.query( DAILY, range( from, to ).addValue( "targetSeconds", targetSeconds ),
                 ( rs, i ) -> new DayRow( rs.getObject( "day", LocalDate.class ), rs.getLong( "orders" ),
                         rs.getLong( "delivered" ), rs.getLong( "cancelled" ), rs.getLong( "on_time" ),
-                        nullableDouble( rs, "avg_delivery_s" ), money( rs, "revenue" ) ) );
+                        nullableDouble( rs, "avg_delivery_s" ), money( rs, "revenue" ),
+                        new Counts( rs.getLong( "orders" ), rs.getLong( "delivered" ), rs.getLong( "cancelled" ),
+                                rs.getLong( "on_time" ), rs.getLong( "open_placed" ), rs.getLong( "open_claimed" ),
+                                rs.getLong( "open_picked_up" ), money( rs, "revenue" ) ) ) );
     }
 
     /**
@@ -322,6 +340,20 @@ public class OpsStatsRepository {
      */
     public record Counts ( long orders, long delivered, long cancelled, long onTime, long openPlaced,
             long openClaimed, long openPickedUp, BigDecimal revenue ) {
+
+        /** No orders. */
+        public static final Counts NONE = new Counts( 0, 0, 0, 0, 0, 0, 0, BigDecimal.ZERO.setScale( 2 ) );
+
+        /**
+         * @param other
+         *            counts for a disjoint set of orders
+         * @return both together
+         */
+        public Counts plus ( final Counts other ) {
+            return new Counts( orders + other.orders, delivered + other.delivered, cancelled + other.cancelled,
+                    onTime + other.onTime, openPlaced + other.openPlaced, openClaimed + other.openClaimed,
+                    openPickedUp + other.openPickedUp, revenue.add( other.revenue ) );
+        }
     }
 
     /**
@@ -341,9 +373,11 @@ public class OpsStatsRepository {
      *            mean Placed → Delivered, or null
      * @param revenue
      *            cost of the orders that weren't cancelled
+     * @param counts
+     *            the day's counts, including open orders by status
      */
     public record DayRow ( LocalDate day, long orders, long delivered, long cancelled, long onTime,
-            Double avgDeliverySeconds, BigDecimal revenue ) {
+            Double avgDeliverySeconds, BigDecimal revenue, Counts counts ) {
 
         /** @return as a sparkline point */
         public DayStat toStat () {
