@@ -4,6 +4,7 @@ import java.time.LocalDate;
 
 import FoodSeer.dto.MealPlanDto;
 import FoodSeer.dto.MealPlanRequestDto;
+import FoodSeer.dto.MealPlanTweakDto;
 
 /**
  * Weekly meal plans for the signed-in customer (Milestone 7). Every method
@@ -113,4 +114,20 @@ public interface MealPlanService {
      * @return the plan
      */
     MealPlanDto markEaten(Long planId, LocalDate date, String mealType);
+
+    /**
+     * Changes the plan's settings from a request in plain words, read by the
+     * chat model and checked field by field, then replans the week the usual
+     * way. The model may also write the plan's summary; if that fails a check
+     * or the model is down by then, the template summary stays.
+     *
+     * @param planId
+     *            the plan
+     * @param message
+     *            what the customer typed
+     * @return the plan and what changed
+     * @throws FoodSeer.exception.ChatUnavailableException
+     *             if the model cannot read the request; the plan is unchanged
+     */
+    MealPlanTweakDto tweak(Long planId, String message);
 }

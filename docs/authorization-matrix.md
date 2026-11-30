@@ -131,6 +131,7 @@ drivers ever need it, add `DRIVER` to the `@PreAuthorize` on
 | POST | `/api/meal-plans/{id}/meals/{date}/{mealType}/order` | 401 | ✅ | 403 | 403 | 403 | Own plans only; goes through `OrderService` |
 | POST | `/api/meal-plans/{id}/days/{date}/order` | 401 | ✅ | 403 | 403 | 403 | Own plans only; one order for the day |
 | POST | `/api/meal-plans/{id}/meals/{date}/{mealType}/eaten` | 401 | ✅ | 403 | 403 | 403 | Own plans only; today's meals only |
+| POST | `/api/meal-plans/{id}/tweak` | 401 | ✅ | 403 | 403 | 403 | Own plans only; 503 if the chat model is down |
 
 Plans hold a customer's allergies and diet, so only that customer can read or
 change them. The service looks a plan up by id *and* owner, so another
@@ -156,7 +157,7 @@ Error bodies never include stack traces or SQL. `GlobalExceptionHandler` maps:
 | `AccessDeniedException`, `SecurityException` | 403 |
 | `ResourceNotFoundException` | 404 |
 | `IllegalStateException` | 409 |
-| `ChatUnavailableException` (chat model down, too slow, or not installed) | 503 |
+| `ChatUnavailableException` (chat model down, too slow, or not installed; only `/api/chat` and the meal plan tweak call the model) | 503 |
 | `IllegalArgumentException`, unreadable body, missing or mistyped parameter | 400 |
 | Anything else | 500 with a generic message; the details go to the server log only |
 

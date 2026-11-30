@@ -20,6 +20,8 @@ import FoodSeer.dto.MealLockDto;
 import FoodSeer.dto.MealMoveDto;
 import FoodSeer.dto.MealPlanDto;
 import FoodSeer.dto.MealPlanRequestDto;
+import FoodSeer.dto.MealPlanTweakDto;
+import FoodSeer.dto.MealPlanTweakRequestDto;
 import FoodSeer.service.MealPlanService;
 
 /**
@@ -174,5 +176,24 @@ public class MealPlanController {
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate date,
             @PathVariable final String mealType) {
         return ResponseEntity.ok(mealPlanService.markEaten(id, date, mealType));
+    }
+
+    /**
+     * Changes the plan's settings from a request in plain words ("cheaper, no
+     * fish"). The chat model only reads the request; the server checks every
+     * setting and plans the week itself. 503 if the model is down, with the
+     * plan unchanged; every other planner call works without the model.
+     *
+     * @param id
+     *            the plan
+     * @param body
+     *            {"message": "..."}
+     * @return the plan and what changed
+     */
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @PostMapping("/{id}/tweak")
+    public ResponseEntity<MealPlanTweakDto> tweak(@PathVariable final Long id,
+            @RequestBody final MealPlanTweakRequestDto body) {
+        return ResponseEntity.ok(mealPlanService.tweak(id, body == null ? null : body.message()));
     }
 }

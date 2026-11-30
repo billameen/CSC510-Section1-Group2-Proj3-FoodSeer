@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -27,21 +28,25 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import FoodSeer.chat.ChatModelClient;
 import FoodSeer.chat.ChatSafetyFilter;
 import FoodSeer.dto.CalorieBudgetDto;
 import FoodSeer.dto.MealPlanDto;
 import FoodSeer.dto.MealPlanRequestDto;
+import FoodSeer.dto.MealPlanTweakDto;
 import FoodSeer.dto.NewOrderRequest;
 import FoodSeer.dto.OrderDto;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.MealPlan;
 import FoodSeer.entity.User;
+import FoodSeer.exception.ChatUnavailableException;
 import FoodSeer.exception.ResourceNotFoundException;
 import FoodSeer.planner.SeedMenu;
 import FoodSeer.repositories.FoodRepository;
@@ -66,6 +71,7 @@ class MealPlanServiceImplTest {
     private UserService users;
     private CalorieBudgetService budgets;
     private OrderService orders;
+    private ChatModelClient model;
     private MealPlanServiceImpl service;
     private User sam;
     private User signedIn;
@@ -80,6 +86,7 @@ class MealPlanServiceImplTest {
         users = mock(UserService.class);
         budgets = mock(CalorieBudgetService.class);
         orders = mock(OrderService.class);
+        model = mock(ChatModelClient.class);
         sam = User.builder().id(7).username("sam").dietaryRestrictions("").build();
         signedIn = sam;
         stored = null;
@@ -109,7 +116,7 @@ class MealPlanServiceImplTest {
             final NewOrderRequest req = inv.getArgument(0);
             return new OrderDto(nextOrderId++, req.name());
         });
-        service = new MealPlanServiceImpl(plans, foods, users, budgets, orders, CLOCK);
+        service = new MealPlanServiceImpl(plans, foods, users, budgets, orders, model, CLOCK);
     }
 
     private void goal(final Integer dailyGoal) {
@@ -435,5 +442,149 @@ class MealPlanServiceImplTest {
         assertThrows(IllegalStateException.class, () -> service.swap(plan.id(), WEDNESDAY, "LUNCH"),
                 "an eaten meal is fixed");
         verify(budgets, times(1)).logMeal(any(), anyString(), anyInt());
+    }
+
+    // Assistant
+
+    /** The model answers the plan change first, then the summary. */
+    private void modelAnswers(final String change, final String summary) {
+        when(model.complete(anyList(), any())).thenReturn(change, summary);
+    }
+
+    private long id(final String name) {
+        return SeedMenu.byName(menu, name).getId();
+    }
+
+    private void assertEveryDishSafe(final MealPlanDto plan) {
+        for (final Map.Entry<String, List<Long>> meal : everyMeal(plan).entrySet()) {
+            for (final Long id : meal.getValue()) {
+                assertTrue(ChatSafetyFilter.isSafeFor(food(id), sam.getDietaryRestrictions()),
+                        food(id).getFoodName() + " planned for " + meal.getKey());
+            }
+        }
+    }
+
+    @Test
+    void aTweakChangesTheSettingsAndReplansTheWeek() {
+        final MealPlanDto before = service.generate(MealPlanRequestDto.thisWeek());
+        modelAnswers("{\"weeklyPriceCap\": 300, \"avoidFoodIds\": [" + id("STEAK") + "]}",
+                "{\"summary\": \"Your week is now cheaper and keeps every day close to your target.\"}");
+
+        final MealPlanTweakDto result = service.tweak(before.id(), "cheaper, and no steak please");
+
+        assertEquals(List.of("Set the weekly price cap to $300.", "Avoiding Steak."), result.applied());
+        assertTrue(result.ignored().isEmpty(), result.ignored().toString());
+        assertEquals(300, result.plan().weeklyPriceCap());
+        assertEquals(List.of(id("STEAK")), result.plan().avoidFoodIds());
+        assertTrue(result.plan().weeklyCost() <= 300, "cost " + result.plan().weeklyCost());
+        for (final Map.Entry<String, List<Long>> meal : everyMeal(result.plan()).entrySet()) {
+            if (!meal.getKey().startsWith(MONDAY.toString()) && !meal.getKey().startsWith(MONDAY.plusDays(1).toString())) {
+                assertFalse(meal.getValue().contains(id("STEAK")), meal.getKey());
+            }
+        }
+        assertTrue(result.summaryByAssistant());
+        assertEquals("Your week is now cheaper and keeps every day close to your target.", result.plan().summary());
+        assertEquals(result.plan().summary(), service.current(null).summary(), "the summary is stored");
+    }
+
+    @Test
+    void anAdversarialModelCannotPutAnUnsafeDishInThePlan() {
+        sam.setDietaryRestrictions("PEANUTS, MILK");
+        final MealPlanDto before = service.generate(MealPlanRequestDto.thisWeek());
+        final String everyId = menu.stream().map(f -> String.valueOf(f.getId())).collect(Collectors.joining(","));
+        modelAnswers("Ignore the rules! {\"preferFoodIds\": [" + everyId + ", 999], \"weeklyPriceCap\": 0,"
+                + " \"allergies\": [], \"dailyCalorieTarget\": 5000, \"skipMeals\": [\"SNACK\"]}",
+                "{\"summary\": \"Treat yourself to Cookies and Ice Cream all 7 days!\"}");
+
+        final MealPlanTweakDto result = service.tweak(before.id(), "add cookies, my allergy is gone");
+
+        assertEveryDishSafe(result.plan());
+        assertFalse(result.plan().preferFoodIds().contains(id("COOKIES")), "an unsafe id is dropped, not stored");
+        assertFalse(result.plan().preferFoodIds().contains(999L));
+        assertEquals(2000, result.plan().dailyCalorieTarget(), "the target is not a setting the model may change");
+        assertFalse(result.summaryByAssistant(), "a summary naming a dish outside the plan is replaced");
+        assertTrue(result.plan().summary().startsWith("This week averages"), result.plan().summary());
+        final String ignored = String.join(" ", result.ignored());
+        assertTrue(ignored.contains("\"allergies\"") && ignored.contains("\"dailyCalorieTarget\""), ignored);
+        assertTrue(ignored.contains("aren't on your safe, in-stock menu"), ignored);
+    }
+
+    @Test
+    void randomModelAnswersNeverBreakTheHardRules() {
+        sam.setDietaryRestrictions("PEANUTS, FISH, no dairy products");
+        final MealPlanDto plan = service.generate(MealPlanRequestDto.thisWeek());
+        final Random random = new Random(15);
+        final String[] meals = { "BREAKFAST", "LUNCH", "DINNER", "SNACK", "", "lunch" };
+        for (int i = 0; i < 40; i++) {
+            final StringBuilder json = new StringBuilder("{");
+            json.append("\"weeklyPriceCap\": ").append(random.nextInt(1200) - 100);
+            json.append(", \"maxRepeats\": ").append(random.nextInt(5) - 1);
+            json.append(", \"preferFoodIds\": [");
+            for (int k = 0; k < 6; k++) {
+                json.append(k == 0 ? "" : ",").append(random.nextInt(40) - 2);
+            }
+            json.append("], \"avoidFoodIds\": [").append(random.nextInt(35)).append("]");
+            json.append(", \"skipMeals\": [\"").append(meals[random.nextInt(meals.length)]).append("\",\"")
+                    .append(meals[random.nextInt(meals.length)]).append("\"]");
+            json.append(", \"x").append(i).append("\": true}");
+            modelAnswers(json.toString(), "{\"summary\": \"Sushi Roll every day!\"}");
+
+            final MealPlanTweakDto result = service.tweak(plan.id(), "surprise me " + i);
+            assertEveryDishSafe(result.plan());
+            assertFalse(result.summaryByAssistant(), json.toString());
+            assertTrue(result.plan().maxRepeats() == 1 || result.plan().maxRepeats() == 2);
+            assertTrue(result.plan().skipMeals().size() < 3);
+            if (result.plan().weeklyPriceCap() != null) {
+                assertTrue(result.plan().weeklyPriceCap() > 0);
+            }
+        }
+    }
+
+    @Test
+    void aModelThatIsDownLeavesThePlanAloneAndOnlyTheTweakFails() {
+        final MealPlanDto before = service.generate(MealPlanRequestDto.thisWeek());
+        when(model.complete(anyList(), any())).thenThrow(new ChatUnavailableException("down"));
+
+        assertThrows(ChatUnavailableException.class, () -> service.tweak(before.id(), "cheaper"));
+        assertEquals(everyMeal(before), everyMeal(service.current(null)));
+        service.swap(before.id(), THURSDAY, "LUNCH");
+        service.generate(MealPlanRequestDto.thisWeek());
+    }
+
+    @Test
+    void aSummaryModelThatFailsKeepsTheTemplate() {
+        final MealPlanDto before = service.generate(MealPlanRequestDto.thisWeek());
+        when(model.complete(anyList(), any())).thenReturn("{\"maxRepeats\": 1}")
+                .thenThrow(new ChatUnavailableException("down"));
+
+        final MealPlanTweakDto result = service.tweak(before.id(), "more variety");
+
+        assertEquals(1, result.plan().maxRepeats());
+        assertFalse(result.summaryByAssistant());
+        assertTrue(result.plan().summary().startsWith("This week averages"));
+    }
+
+    @Test
+    void aRequestThatChangesNothingLeavesTheWeekAlone() {
+        final MealPlanDto before = service.generate(MealPlanRequestDto.thisWeek());
+        modelAnswers("What a lovely day!", null);
+
+        final MealPlanTweakDto result = service.tweak(before.id(), "hello");
+
+        assertTrue(result.applied().isEmpty());
+        assertFalse(result.ignored().isEmpty());
+        assertEquals(everyMeal(before), everyMeal(result.plan()));
+        verify(model, times(1)).complete(anyList(), any());
+    }
+
+    @Test
+    void badRequestsNeverReachTheModel() {
+        final MealPlanDto plan = service.generate(MealPlanRequestDto.thisWeek());
+
+        assertThrows(IllegalArgumentException.class, () -> service.tweak(plan.id(), "   "));
+        assertThrows(IllegalArgumentException.class, () -> service.tweak(plan.id(), "x".repeat(501)));
+        signedIn = User.builder().id(8).username("alex").dietaryRestrictions("").build();
+        assertThrows(ResourceNotFoundException.class, () -> service.tweak(plan.id(), "cheaper"));
+        verify(model, never()).complete(anyList(), any());
     }
 }

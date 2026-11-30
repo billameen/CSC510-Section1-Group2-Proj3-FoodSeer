@@ -23,23 +23,27 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import FoodSeer.chat.ChatModelClient;
 import FoodSeer.chat.ChatSafetyFilter;
 import FoodSeer.constant.MealType;
 import FoodSeer.dto.CalorieBudgetDto;
 import FoodSeer.dto.MealPlanDto;
 import FoodSeer.dto.MealPlanRequestDto;
+import FoodSeer.dto.MealPlanTweakDto;
 import FoodSeer.dto.NewOrderRequest;
 import FoodSeer.dto.OrderDto;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.MealPlan;
 import FoodSeer.entity.MealPlanEntry;
 import FoodSeer.entity.User;
+import FoodSeer.exception.ChatUnavailableException;
 import FoodSeer.exception.ResourceNotFoundException;
 import FoodSeer.planner.Dish;
 import FoodSeer.planner.MealSlot;
 import FoodSeer.planner.PlanConstraints;
 import FoodSeer.planner.PlanEvaluator;
 import FoodSeer.planner.PlanSummary;
+import FoodSeer.planner.PlanTweak;
 import FoodSeer.planner.WeeklyPlanner;
 import FoodSeer.repositories.FoodRepository;
 import FoodSeer.repositories.MealPlanRepository;
@@ -65,6 +69,7 @@ public class MealPlanServiceImpl implements MealPlanService {
     private final UserService users;
     private final CalorieBudgetService budgets;
     private final OrderService orders;
+    private final ChatModelClient model;
     private final Clock clock;
     private final WeeklyPlanner planner = new WeeklyPlanner();
 
@@ -81,11 +86,13 @@ public class MealPlanServiceImpl implements MealPlanService {
      *            calorie goal and meal logging
      * @param orders
      *            the normal order path
+     * @param model
+     *            reads plan changes typed in plain words
      */
     @Autowired
     public MealPlanServiceImpl(final MealPlanRepository plans, final FoodRepository foods, final UserService users,
-            final CalorieBudgetService budgets, final OrderService orders) {
-        this(plans, foods, users, budgets, orders, Clock.systemDefaultZone());
+            final CalorieBudgetService budgets, final OrderService orders, final ChatModelClient model) {
+        this(plans, foods, users, budgets, orders, model, Clock.systemDefaultZone());
     }
 
     /**
@@ -101,16 +108,20 @@ public class MealPlanServiceImpl implements MealPlanService {
      *            calorie goal and meal logging
      * @param orders
      *            the normal order path
+     * @param model
+     *            reads plan changes typed in plain words
      * @param clock
      *            what "today" is
      */
     public MealPlanServiceImpl(final MealPlanRepository plans, final FoodRepository foods, final UserService users,
-            final CalorieBudgetService budgets, final OrderService orders, final Clock clock) {
+            final CalorieBudgetService budgets, final OrderService orders, final ChatModelClient model,
+            final Clock clock) {
         this.plans = plans;
         this.foods = foods;
         this.users = users;
         this.budgets = budgets;
         this.orders = orders;
+        this.model = model;
         this.clock = clock;
     }
 
@@ -304,6 +315,57 @@ public class MealPlanServiceImpl implements MealPlanService {
             plans.save(plan);
         }
         return toDto(plan, menu(user));
+    }
+
+    // Assistant
+
+    @Override
+    @Transactional
+    public MealPlanTweakDto tweak(final Long planId, final String message) {
+        final String text = message == null ? "" : message.trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException("Tell the assistant what to change.");
+        }
+        if (text.length() > PlanTweak.MAX_MESSAGE_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Keep the request under " + PlanTweak.MAX_MESSAGE_LENGTH + " characters.");
+        }
+        final User user = customer();
+        final MealPlan plan = owned(planId, user);
+        final Menu menu = menu(user);
+        final PlanConstraints current = constraintsOf(plan);
+        // The model sees the dishes this customer can be planned, avoided ones included, and nothing else.
+        final List<Dish> shown = menu.eligible(new PlanConstraints(current.dailyCalorieTarget(),
+                current.weeklyPriceCap(), current.maxRepeats(), Set.of(), Set.of(), current.skipMeals()));
+
+        // Throws ChatUnavailableException (503) before anything changes.
+        final String raw = model.complete(PlanTweak.prompt(text, current, shown), PlanTweak.schema());
+        final PlanTweak.Change change = PlanTweak.parse(raw, current, shown);
+        if (!change.changesAnything()) {
+            return new MealPlanTweakDto(toDto(plan, menu), change.applied(), change.ignored(), false);
+        }
+
+        generate(new MealPlanRequestDto(plan.getWeekStart(), null, change.weeklyPriceCap(), change.maxRepeats(),
+                change.avoidFoodIds() == null ? null : List.copyOf(change.avoidFoodIds()),
+                change.preferFoodIds() == null ? null : List.copyOf(change.preferFoodIds()),
+                change.skipMeals() == null ? null : List.copyOf(change.skipMeals())));
+
+        final Set<String> planned = plan.getEntries().stream().map(MealPlanEntry::getFoodName)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        final PlanTweak.SummaryRequest request = PlanTweak.summaryRequest(report(plan, menu), planned,
+                change.applied());
+        String summary = null;
+        try {
+            summary = PlanTweak.checkSummary(model.complete(request.prompt(), PlanTweak.summarySchema()), request,
+                    menu.names());
+        } catch (final ChatUnavailableException down) {
+            // The plan already changed; the template summary from generate stays.
+        }
+        if (summary != null) {
+            plan.setSummary(summary);
+            plans.save(plan);
+        }
+        return new MealPlanTweakDto(toDto(plan, menu), change.applied(), change.ignored(), summary != null);
     }
 
     // Rules
@@ -536,16 +598,21 @@ public class MealPlanServiceImpl implements MealPlanService {
 
     // Output
 
-    private MealPlanDto toDto(final MealPlan plan, final Menu menu) {
+    /** Calories per day, cost and warnings for the plan as stored now. */
+    private static PlanEvaluator.Report report(final MealPlan plan, final Menu menu) {
         final PlanConstraints c = constraintsOf(plan);
-        final Map<MealSlot, List<MealPlanEntry>> slots = bySlot(plan);
         final List<PlanEvaluator.Meal> meals = new ArrayList<>();
-        slots.forEach((slot, entries) -> meals.add(new PlanEvaluator.Meal(slot,
+        bySlot(plan).forEach((slot, entries) -> meals.add(new PlanEvaluator.Meal(slot,
                 entries.stream().mapToInt(MealPlanEntry::getCalories).sum(),
                 entries.stream().mapToInt(MealPlanEntry::getPrice).sum(), entries.size(),
                 c.skipMeals().contains(slot.mealType()))));
-        final PlanEvaluator.Report report = PlanEvaluator.evaluate(meals, c.dailyCalorieTarget(),
-                c.weeklyPriceCap(), menu.eligible(c).size());
+        return PlanEvaluator.evaluate(meals, c.dailyCalorieTarget(), c.weeklyPriceCap(), menu.eligible(c).size());
+    }
+
+    private MealPlanDto toDto(final MealPlan plan, final Menu menu) {
+        final PlanConstraints c = constraintsOf(plan);
+        final Map<MealSlot, List<MealPlanEntry>> slots = bySlot(plan);
+        final PlanEvaluator.Report report = report(plan, menu);
 
         final List<MealPlanDto.Day> days = new ArrayList<>();
         for (final PlanEvaluator.DayReport day : report.days()) {
@@ -658,6 +725,11 @@ public class MealPlanServiceImpl implements MealPlanService {
                     byId.put(food.getId(), food);
                 }
             }
+        }
+
+        List<String> names() {
+            return byId.values().stream().map(Food::getFoodName).filter(Objects::nonNull)
+                    .collect(Collectors.toList());
         }
 
         List<Dish> eligible(final PlanConstraints c) {

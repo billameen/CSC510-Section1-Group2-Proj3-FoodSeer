@@ -255,6 +255,7 @@ class AuthorizationMatrixTest {
             row("POST", "/api/meal-plans/1/meals/2026-12-02/LUNCH/order", null, "401 OK 403 403 403"),
             row("POST", "/api/meal-plans/1/days/2026-12-02/order", null, "401 OK 403 403 403"),
             row("POST", "/api/meal-plans/1/meals/2026-12-02/LUNCH/eaten", null, "401 OK 403 403 403"),
+            row("POST", "/api/meal-plans/1/tweak", "{\"message\":\"cheaper please\"}", "401 OK 403 403 403"),
 
             // Command Center (M8)
             row("GET", "/api/ops/summary", null, "401 403 403 OK OK"),
