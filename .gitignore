@@ -1,9 +1,14 @@
-# Ignore application.properties and other sensitive config
-**/application.properties
+# The backend's application.properties is tracked and holds no secrets; they
+# go in .env. The test copy below is what the old setup had people make by
+# hand from a template; it may still hold a real password, so keep it out.
+food-seer-backend/src/test/resources/application.properties
 
-# Node modules
+# Fitness files the app used to write inside the repo; they now default to
+# ~/.foodseer/fitness-data (app.fitness-data-dir)
+food-seer-backend/fitness-data/
+
+# Node modules (package-lock.json is tracked, so npm ci installs the same versions everywhere)
 **/node_modules/
-**/package-lock.json
 
 # Build outputs
 **/target/
@@ -14,6 +19,10 @@
 **/.vscode/
 **/.idea/
 **/*.iml
+**/.classpath
+**/.project
+**/.settings/
+**/.factorypath
 
 # OS files
 **/.DS_Store
@@ -29,6 +38,7 @@ proj1/tests/__pycache__/
 # Local secrets (never commit keys or passwords)
 **/.env
 **/.env.*
+!.env.example
 
 # Frontend test coverage output
 **/coverage/

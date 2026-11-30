@@ -19,8 +19,6 @@ function Preferences() {
     const loadPreferences = async () => {
       try {
         const user = await getCurrentUser();
-        console.log('📥 Loading user preferences:', user);
-        
         if (user.costPreference || user.dietaryRestrictions) {
           // Parse existing preferences
           const existingBudget = user.costPreference || '';
@@ -28,11 +26,6 @@ function Preferences() {
 
           // Parse dietary restrictions - KEEP ORIGINAL CASE (should be UPPERCASE)
           const dietaryArray = existingDietary ? existingDietary.split(',').map(d => d.trim().toUpperCase()) : [];
-
-          console.log('✅ Parsed preferences:', {
-            budget: existingBudget,
-            dietaryRestrictions: dietaryArray
-          });
 
           setQuizData({
             budget: existingBudget,
@@ -76,17 +69,9 @@ function Preferences() {
       const costPreference = quizData.budget;
       const dietaryRestrictions = quizData.dietaryRestrictions.join(', ');
 
-      console.log('💾 Saving preferences to backend:', {
-        costPreference,
-        dietaryRestrictions,
-        dietaryRestrictionsArray: quizData.dietaryRestrictions
-      });
-
       // Save preferences to backend
       await updateUserPreferences(costPreference, dietaryRestrictions);
       
-      console.log('✅ Preferences saved successfully!');
-
       // Navigate to recommendations
       navigate('/recommendations');
     } catch (error) {

@@ -5,6 +5,8 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.WeakKeyException;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -19,13 +21,33 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class JwtTokenProvider {
 
-	/** Pulls secret from application.properties */
+    /** Signing secret, from APP_JWT_SECRET (see application.properties). */
     @Value("${app.jwt-secret}")
     private String jwtSecret;
 
-    /** Pulls experiation of user login from application.properties */
+    /** How long a login lasts, in milliseconds. */
     @Value("${app.jwt-expiration-milliseconds}")
     private Long jwtExpirationDate;
+
+    /**
+     * Stops startup with a clear message when the secret is missing or too
+     * short to sign with, instead of a WeakKeyException on the first login.
+     * There is deliberately no default: a secret everyone knows would let
+     * anyone forge a login token.
+     */
+    @PostConstruct
+    void checkSecret () {
+        if ( jwtSecret == null || jwtSecret.isBlank() ) {
+            throw new IllegalStateException( "APP_JWT_SECRET is not set. Put a random value in .env "
+                    + "(see .env.example), for example the output of `openssl rand -hex 32`." );
+        }
+        try {
+            key();
+        } catch ( final WeakKeyException e ) {
+            throw new IllegalStateException( "APP_JWT_SECRET is too short to sign tokens: use at least "
+                    + "32 characters, for example the output of `openssl rand -hex 32`.", e );
+        }
+    }
 
     /**
      * Generates the token

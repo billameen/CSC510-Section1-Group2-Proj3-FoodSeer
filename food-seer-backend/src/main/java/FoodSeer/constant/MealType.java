@@ -3,7 +3,7 @@ package FoodSeer.constant;
 // Set gives O(1) membership checking for isValid()
 import java.util.Set;
 
-// holds the fixed list of recognized meal-type strings, mirroring the FoodSeer.constant.Roles pattern
+// holds the fixed list of recognized meal-type strings
 public final class MealType {
 
     // private constructor: this class is a namespace for constants, never instantiated

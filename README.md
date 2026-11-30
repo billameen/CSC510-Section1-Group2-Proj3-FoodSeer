@@ -1,27 +1,37 @@
 # 🍽️ Food Seer - Smart Meal Recommendation System 🍽️
 
-[![Build & Test](https://github.com/DemarisKeleta/CSC510-Section2-Group7-Proj3/actions/workflows/run-tests.yml/badge.svg?branch=Development-2)](https://github.com/DemarisKeleta/CSC510-Section2-Group7-Proj3/actions/workflows/run-tests.yml?query=branch%3ADevelopment-2)
-[![M0 Eval](https://github.com/DemarisKeleta/CSC510-Section2-Group7-Proj3/actions/workflows/m0-eval.yml/badge.svg?branch=Development-2)](https://github.com/DemarisKeleta/CSC510-Section2-Group7-Proj3/actions/workflows/m0-eval.yml?query=branch%3ADevelopment-2)
+[![Build & Test](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/run-tests.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/run-tests.yml?query=branch%3Adevelopment)
+[![M0 Eval](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/m0-eval.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/m0-eval.yml?query=branch%3Adevelopment)
+[![Chat Safety Eval](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/chat-eval.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/chat-eval.yml?query=branch%3Adevelopment)
+[![codecov](https://codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/branch/development/graph/badge.svg)](https://app.codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE.md)
 
 [🎬 Food-Seer- Teaser video](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
 
 ---
 
-## 🆕 Project 2 (Fall 2026): what we added
+## 🆕 What each team added
 
-Food Seer was built by a CSC510 team in Fall 2025 ([original repo](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3)). In Fall 2026, Group 5 extended it with these milestones:
+Food Seer was built by CSC510 teams in Fall 2025 ([original repo](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3)). In Fall 2026 it was extended twice: first by Group 5 in Project 2, then by Section 1, Group 2 in Project 3.
+
+### Project 3 (Fall 2026): Section 1, Group 2
 
 | Milestone | What it does | Docs |
 | :- | :- | :- |
-| **M0: risk-killer eval** | Measures whether allergy trace-back warns the right customers (recall) without warning everyone else (precision), on 500 simulated incidents. Runs in CI as **M0 Eval**. It first failed (recall 0.890, precision 0.287 against targets of 0.95 and 0.70). After a spiral review in Milestone 1 it passes a revised claim (recall 0.960, precision 0.285 against 0.95 and a 0.28 no-regression floor); the original 0.70 precision target is still not met and the report says so. | [M0 section](docs/allergy-trace-back.md#m0-the-risk-killer-eval) |
-| **Allergy incident trace-back** | When a restaurant or a customer reports an allergic reaction, Food Seer finds other customers who ate the same dishes in that time window and have a matching allergy, and sends each a private safety notice. Staff acknowledge the incident and attach an offer. | [docs/allergy-trace-back.md](docs/allergy-trace-back.md) |
-| **Fitness-based calorie tracking** | Turns a customer's fitness data into a daily calorie budget, tracks calories from today's orders and logged meals, and recommends foods that fit what is left (Personal Diet page). | [docs/personal-diet.md](docs/personal-diet.md) |
+| **M1: allergen safety and the M0 spiral review** | Took the failing M0 eval through a spiral review, with every run saved. Multi-word restrictions now cover each word's allergens, "free-from" food tags such as `DAIRY-FREE` no longer count as the allergen, and customer reports wait for staff review before anyone is alerted. Recall rose from 0.890 to 0.960. Precision stayed at 0.285, and a ceiling experiment showed no honest change to the service could reach 0.70, so the claim was revised to a 0.28 no-regression floor. Reports still print that 0.70 is not met. | [Spiral review](docs/allergy-trace-back.md#what-the-spiral-review-tried-milestone-1) |
 | **M2: security hardening** | One role × endpoint table that every API call is checked against: public sign-up is customers and drivers only, customers see only their own orders, the server prices orders, menu and inventory writes are staff/admin only, and errors no longer leak internals. `AuthorizationMatrixTest` runs the whole table and fails if an endpoint is added without a row or a role rule. | [docs/authorization-matrix.md](docs/authorization-matrix.md) |
 | **M3: order state machine** | Orders move Placed → Claimed → Picked Up → Delivered, or to Cancelled, through one transition table, and any other move is refused with 409. Stock is reserved when an order is placed (all or nothing) and returned on cancel, drivers are credited once, two drivers can't claim the same order, and deleting a food or user no longer rewrites or deletes past orders. Customers can cancel an order until a driver claims it. | [docs/order-lifecycle.md](docs/order-lifecycle.md) |
 | **M4: grounded, allergy-safe chat** | The AI Assistant recommends only real, in-stock dishes, by id, and never one with something on the customer's allergy list: unsafe dishes are hidden from the model and every suggestion is checked again with the trace-back matcher. Follow-up questions keep their context, cards match exactly the dishes suggested, and a stopped model gives a clear "assistant unavailable" (503) instead of a fake reply. Runs in CI as **Chat Safety Eval**: 0 of 9,288 unsafe suggestions from an adversarial mock model reached a customer. | [docs/chatbot-safety.md](docs/chatbot-safety.md) |
 | **M6: live order updates** | Every order change is recorded in a timeline and pushed to the right people as it happens, through a transactional outbox and Server-Sent Events with single-use stream tickets. Drivers, customers and staff see claims, pickups, deliveries and cancels without refreshing, and allergy alerts appear on the customer's screen the moment trace-back sends them. Measured: p95 193 ms from commit to the client, with 200 streams held for 5 minutes and no drops. | [docs/live-updates.md](docs/live-updates.md) |
-| **Pantry-Paired Ordering** | Matches restaurant entrees with recipes based on ingredients the customer already has in their pantry. Shows ingredient-match percentages, missing ingredients, preparation time, and cooking instructions, while respecting dietary restrictions. Customers can select or skip suggested recipes. | [docs/docs/pantry-pairing.md](docs/docs/pantry-pairing.md) |
+
+### Project 2 (Fall 2026): Group 5
+
+| Milestone | What it does | Docs |
+| :- | :- | :- |
+| **M0: risk-killer eval** | Measures whether allergy trace-back warns the right customers (recall) without warning everyone else (precision), on 500 simulated incidents. Runs in CI as **M0 Eval**. It first failed (recall 0.890, precision 0.287 against targets of 0.95 and 0.70); M1 above covers what happened next. | [M0 section](docs/allergy-trace-back.md#m0-the-risk-killer-eval) |
+| **Allergy incident trace-back** | When a restaurant or a customer reports an allergic reaction, Food Seer finds other customers who ate the same dishes in that time window and have a matching allergy, and sends each a private safety notice. Staff acknowledge the incident and attach an offer. | [docs/allergy-trace-back.md](docs/allergy-trace-back.md) |
+| **Fitness-based calorie tracking** | Turns a customer's fitness data into a daily calorie budget, tracks calories from today's orders and logged meals, and recommends foods that fit what is left (Personal Diet page). | [docs/personal-diet.md](docs/personal-diet.md) |
+| **Pantry-Paired Ordering** | Matches restaurant entrees with recipes based on ingredients the customer already has in their pantry. Shows ingredient-match percentages, missing ingredients, preparation time, and cooking instructions, while respecting dietary restrictions. Customers can select or skip suggested recipes. | [docs/pantry-pairing.md](docs/pantry-pairing.md) |
 
 The **M0 Eval** badge above fails whenever the claim fails, with no tuning to pass, so the number is honest and reproducible (`cd food-seer-backend && mvn -Dtest=M0TraceEval test`).
 
@@ -29,16 +39,13 @@ The **M0 Eval** badge above fails whenever the claim fails, with no tuning to pa
 
 **Food Seer** takes the stress out of choosing what to eat by turning meal selection into a smart and personalized experience. Whether you're in the mood for a quick quiz or a natural conversation, Food Seer helps you find the perfect meal based on your preferences, mood, and budget. Start a short quiz or chat with our AI assistant — and receive a tailored meal suggestion in seconds.
 
-**VIDEO**
-
-[▶️ Watch the Demo Video](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/DEMO.mkv)
-
 ---
 
 ## Table of Contents
 
+- [🆕 What each team added](#-what-each-team-added)
 - [💡 Why This Project?](#-why-this-project)
-- [📈 Use Case](#-use-case)
+- [📈 Use Cases](#-use-cases)
 - [🚀 Key Features](#-key-features)
 - [Technology Stack](#technology-stack)
 - [🔧 Installation](#-installation)
@@ -54,8 +61,7 @@ The **M0 Eval** badge above fails whenever the claim fails, with no tuning to pa
 - [💡 Feedback](#-feedback)
 - [🏛️ Governance Model](#governance-model)
 - [🔔 Notifications](#-notifications)
-- [📅 Roadmap & Funding Information](#-roadmap--funding-information)
-- [🌟 Success Stories](#-success-stories)
+- [📅 Funding Information](#-funding-information)
 - [📎 Recommended Citation](#-recommended-citation)
 - [⚠️ Disclaimer](#️-disclaimer)
 
@@ -106,7 +112,7 @@ Drivers have autonomy over their deliveries and earnings visibility.
 - **Ollama-powered AI chatbot** for conversational food suggestions, using the local `qwen2.5:1.5b` model by default (see [INSTALL.md](INSTALL.md#3-how-to-set-up-ollama))  
 - **Clean, tab-based UI** for seamless navigation between ordering, recommendations, and account features  
 - **Back-end systems** for inventory, ordering, session management, and user accounts  
-- **Automated tests** with **85%+ coverage** across frontend & backend  
+- **Automated tests**: 864 backend unit tests (94% line coverage), 35 browser tests, and 88 frontend Jest tests (32% line coverage); see [Code Coverage](#-code-coverage)  
 
 ---
 
@@ -130,23 +136,29 @@ To set up the project locally, follow these steps.
 
 **Clone the Repository:**
 ```bash
-git https://github.com/rishi082000/CSC510-Section2-Group7-Proj3.git
+git clone https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer.git
 ```
-Choose Your Installation Method. Detailed instructions are available in [INSTALL.md](INSTALL.md).
+Then, with Docker installed:
+
+```bash
+cp .env.example .env          # set APP_JWT_SECRET and FOODSEER_ADMIN_PASSWORD in it
+docker compose up --build     # app on http://localhost:3000
+```
+
+[INSTALL.md](INSTALL.md) has the details, and a manual setup without Docker.
 
 ---
 
 ## 🎥 Demo Video
-Check out our demo video to see the application in action! Click the link below to watch:
+See the application in action:
 
-[▶️ Watch the Demo Video](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/DEMO.mkv)
-
-[▶️ Group 5 Demo Video](https://vimeo.com/1237853833?share=copy&fl=sv&fe=ci)
+- [▶️ Fall 2025 demo video](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/DEMO.mkv) (in the original repo)
+- [▶️ Group 5 demo video](https://vimeo.com/1237853833?share=copy&fl=sv&fe=ci)
 
 ---
 
 ## 📊 Project Poster
-Curious about our project? View our project poster showcasing key aspects of the system [here](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/Section_2_Group_7_Project_3.pdf).
+The Fall 2025 team's poster, showcasing key aspects of the system, is [here](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/Section_2_Group_7_Project_3.pdf).
 
 ---
 
@@ -188,10 +200,19 @@ For more details on contributing to Food Seer, please read our full guide here: 
 
 ---
 
----
-
 ## 📈 Code Coverage
-[![codecov](https://codecov.io/gh/rishi082000/CSC510-Section2-Group7-Proj3/branch/main/graph/badge.svg)](https://app.codecov.io/github/rishi082000/CSC510-Section2-Group7-Proj3) 
+
+[![codecov](https://codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/branch/development/graph/badge.svg)](https://app.codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer)
+
+Measured on November 29, 2026:
+
+| Suite | Tests | Lines | Branches | How to reproduce |
+| :- | -: | -: | -: | :- |
+| Backend (JaCoCo) | 864 | 94.1% | 87.1% | `cd food-seer-backend && mvn test`; report in `target/site/jacoco/` |
+| Frontend (Jest) | 88 | 32.5% | 27.2% | `cd food-seer-frontend && npm test -- --coverage --watchAll=false` |
+
+`mvn test` leaves out the Selenium tests (tagged `e2e`, run with `mvn test -Pe2e`), which drive the running app in a browser. CI uploads both reports to Codecov on every push, so the badge above has the current numbers.
+
 ---
 
 ## 🌐 Future Scope
@@ -233,8 +254,14 @@ A heartfelt thank you to our contributors who made this project possible:
 **Group #5**
 
 - [Demaris Ghide](https://github.com/DemarisKeleta) - gdemarisk
-- [Neelan ](https://github.com/neelansp)   
-- [Tierra Ingram](https://github.com/Tringram1)  
+- [Neelan](https://github.com/neelansp)
+- [Tierra Ingram](https://github.com/Tringram1)
+
+**Group #2 (Section 1)**
+
+- [billameen](https://github.com/billameen)
+- Siddhant Joshi
+- Shaan Chandra
 
 ---
 
@@ -299,7 +326,7 @@ If you use Food Seer in academic work, research, or presentations, please cite o
   title        = {Food Seer: Smart Meal Recommendation System},
   year         = {2025},
   publisher    = {GitHub},
-  url          = {[https://github.com/rishi082000/CSC510-Section2-Group7-Proj3]},
+  url          = {https://github.com/rishi082000/CSC510-Section2-Group7-Proj3},
 }
 ```
 

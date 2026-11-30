@@ -27,8 +27,7 @@ public class JwtAccessDeniedHandler implements AccessDeniedHandler {
             ));
             response.flushBuffer();
         } catch (Exception ex) {
-            // If we can't write the response, log the error and rethrow
-            ex.printStackTrace();
+            // The cause travels with the IOException, so the container logs it once
             throw new IOException("Failed to write access denied response", ex);
         }
     }

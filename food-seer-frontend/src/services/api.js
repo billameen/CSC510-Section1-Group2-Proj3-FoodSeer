@@ -1,4 +1,10 @@
-export const API_BASE_URL = 'http://localhost:8080';
+// Where the backend runs. REACT_APP_API_URL is read when the dev server starts
+// or the app is built (Create React App inlines it), so changing it means a
+// restart or rebuild. A trailing slash is dropped so paths join cleanly.
+export const resolveApiBaseUrl = (configured) =>
+  (configured || 'http://localhost:8080').replace(/\/+$/, '');
+
+export const API_BASE_URL = resolveApiBaseUrl(process.env.REACT_APP_API_URL);
 
 const TOKEN_KEY = 'token';
 const USERNAME_KEY = 'username';

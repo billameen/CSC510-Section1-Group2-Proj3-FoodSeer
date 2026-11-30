@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,7 @@ import io.github.bonigarcia.wdm.WebDriverManager;
  * server on the same port). Scheduling is off in tests, so this test runs the
  * outbox dispatcher itself, every 200 ms like the real schedule.
  */
+@Tag("e2e")
 @SpringBootTest ( webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT )
 @AutoConfigureMockMvc
 class LiveOrderUpdatesTest {

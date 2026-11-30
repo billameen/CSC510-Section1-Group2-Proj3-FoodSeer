@@ -112,9 +112,6 @@ const Quiz = () => {
         const filtered = filterFoodsByPreferences(foods, user.preferences);
         setAvailableFoods(filtered);
 
-        console.log(`Quiz: Loaded ${filtered.length} safe foods (filtered from ${foods.length} total foods)`);
-        console.log('User allergies:', allergies);
-
         // Load user-specific quiz state
         const savedState = loadState(user.id);
         if (savedState) {
@@ -215,12 +212,9 @@ const Quiz = () => {
       return !hasAllergen;
     });
 
-    console.log(`Scoring ${safeFoods.length} allergen-safe foods for recommendations`);
-
     let scored = safeFoods.map(food => {
       let score = 0;
       const foodName = food.foodName.toLowerCase();
-      const foodAllergies = (food.allergies || []).map(a => a.toLowerCase());
 
       // Category matching
       if (userAnswers.category === 'beverage' && 
@@ -312,10 +306,8 @@ const Quiz = () => {
 
     if (verifiedSafe.length === 0) {
       // If no good matches, show any available safe foods
-      console.log('No matching foods found, showing first 5 safe foods');
       setRecommendations(safeFoods.slice(0, 5));
     } else {
-      console.log(`Recommending ${verifiedSafe.length} verified allergen-safe foods`);
       setRecommendations(verifiedSafe);
     }
 

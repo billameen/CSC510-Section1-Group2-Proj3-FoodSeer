@@ -1,4 +1,3 @@
-// java
 package FoodSeer.mapper;
 
 import static org.junit.jupiter.api.Assertions.*;

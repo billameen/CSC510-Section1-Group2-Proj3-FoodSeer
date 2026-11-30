@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -24,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import FoodSeer.config.Roles;
+import FoodSeer.constant.UserRole;
 import FoodSeer.dto.RegisterRequestDto;
 import FoodSeer.dto.UpdateRoleDto;
 import FoodSeer.dto.UserPreferencesDto;
@@ -54,6 +55,9 @@ class UserControllerTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Value("${app.fitness-data-dir}")
+    private String fitnessDataDir;
+
     private User testUser;
     private User adminUser;
 
@@ -70,10 +74,10 @@ class UserControllerTest {
 
     @AfterEach
     void tearDown() {
-        // registering "testuser" above writes a real fitness-data/testuser.json file (file
-        // writes aren't covered by @Transactional's DB rollback) - delete it so repeated test
-        // runs don't leave untracked files behind in the real fitness-data directory
-        new java.io.File("fitness-data", "testuser.json").delete();
+        // registering "testuser" above writes a real testuser.json fitness file (file
+        // writes aren't covered by @Transactional's DB rollback) - delete it so a later
+        // run starts without it
+        new java.io.File(fitnessDataDir, "testuser.json").delete();
     }
 
     @Test
@@ -111,9 +115,9 @@ class UserControllerTest {
     void shouldUpdateUserRole() throws Exception {
         mockMvc.perform(put("/api/users/" + testUser.getId() + "/role")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(Roles.ROLE_ADMIN))))
+                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(UserRole.ADMIN.authority()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value(Roles.ROLE_ADMIN));
+                .andExpect(jsonPath("$.role").value(UserRole.ADMIN.authority()));
     }
 
     @Test
@@ -121,7 +125,7 @@ class UserControllerTest {
     void shouldNotAllowNonAdminToUpdateRole() throws Exception {
         mockMvc.perform(put("/api/users/" + testUser.getId() + "/role")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(Roles.ROLE_ADMIN))))
+                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(UserRole.ADMIN.authority()))))
                 .andExpect(status().isForbidden());
     }
 

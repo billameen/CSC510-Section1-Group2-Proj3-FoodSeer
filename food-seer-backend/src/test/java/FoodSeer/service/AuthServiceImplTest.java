@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import java.util.Map;
 
-import FoodSeer.constant.Roles;
+import FoodSeer.constant.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -222,7 +222,7 @@ public class AuthServiceImplTest {
         User saved = userCaptor.getValue();
         assertEquals("driverOne", saved.getUsername());
         assertEquals("hashedPwd", saved.getPassword());
-        assertEquals(Roles.ROLE_DRIVER, saved.getRole());
+        assertEquals(UserRole.DRIVER.authority(), saved.getRole());
 
         verify(driverStatsRepository, times(1)).save(statsCaptor.capture());
         DriverStats ds = statsCaptor.getValue();
