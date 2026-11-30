@@ -116,12 +116,15 @@ const OrderManagement = () => {
       <div className="dashboard-header">
         <h1>📦 Order Management <LiveStatus /></h1>
         <div style={{ display: 'flex', gap: '10px' }}>
-          {/* Navigate to Order Dashboard page */}
+          <button className="dashboard-button" onClick={() => navigate('/command-center')}>
+            🍳 Command Center
+          </button>
+          {/* The static report is admin-only (see App.js) */}
           <button 
             className="dashboard-button" 
             onClick={() => navigate('/order-dashboard')}
           >
-            📊 Order Dashboard
+            📊 Order report
           </button>
           <button className="back-button" onClick={() => navigate('/inventory-management')}>
             Back

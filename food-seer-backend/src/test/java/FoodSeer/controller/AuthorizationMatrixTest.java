@@ -81,7 +81,8 @@ import FoodSeer.service.impl.JwtAuthenticationEntryPoint;
 @WebMvcTest(controllers = {
     AllergenController.class, AllergyHandoffController.class, AuthController.class, ChatController.class,
     DriverStatsController.class, FoodController.class, IncidentController.class, InventoryController.class,
-    NotificationController.class, OrderController.class, StreamController.class, UserController.class
+    NotificationController.class, OpsController.class, OrderController.class, StreamController.class,
+    UserController.class
 }, properties = {
     "app.jwt-secret=Zm9vZHNlZXItdGVzdC1vbmx5LXNpZ25pbmcta2V5LTMyaXRlbXM=",
     "app.jwt-expiration-milliseconds=60000"
@@ -143,6 +144,8 @@ class AuthorizationMatrixTest {
     private TraceService traceService;
     @MockBean
     private NotificationService notificationService;
+    @MockBean
+    private FoodSeer.ops.OpsService opsService;
 
     /** One row of the matrix. */
     record Row(String method, String path, String body, String expected) {
@@ -237,7 +240,13 @@ class AuthorizationMatrixTest {
             row("POST", "/api/notifications/1/acknowledge", null, "401 OK 403 403 403"),
 
             // Chat
-            row("POST", "/api/chat", "{\"message\":\"hi\"}", "401 OK 403 OK OK"));
+            row("POST", "/api/chat", "{\"message\":\"hi\"}", "401 OK 403 OK OK"),
+
+            // Command Center (M8)
+            row("GET", "/api/ops/summary", null, "401 403 403 OK OK"),
+            row("GET", "/api/ops/summary?window=7d", null, "401 403 403 OK OK"),
+            row("GET", "/api/ops/summary?window=bogus", null, "401 403 403 400 400"),
+            row("GET", "/api/ops/board", null, "401 403 403 OK OK"));
     }
 
     /**

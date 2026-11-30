@@ -119,6 +119,16 @@ are told; the **AI Assistant** link itself is only shown to customers. If
 drivers ever need it, add `DRIVER` to the `@PreAuthorize` on
 `ChatController` and change this row and `AuthorizationMatrixTest` together.
 
+## Command Center (Milestone 8)
+
+| Method | Path | Anon | Customer | Driver | Staff | Admin | Notes |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/ops/summary?window=today\|24h\|7d` | 401 | 403 | 403 | ✅ | ✅ | Any other `window` is 400 |
+| GET | `/api/ops/board` | 401 | 403 | 403 | ✅ | ✅ | |
+
+The live `stock.low` message goes to the same audience (staff and admins).
+See [command-center.md](command-center.md).
+
 ## Errors
 
 Error bodies never include stack traces or SQL. `GlobalExceptionHandler` maps:

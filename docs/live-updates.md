@@ -48,6 +48,7 @@ Saving a change and then sending a message about it can go wrong in two ways: th
 | `order.event` | The order's customer, its driver, and all staff and admins. All drivers too while the order enters or leaves the pool of available orders (placed, then claimed or cancelled), so every Available Orders list stays current. |
 | `safety.notice` | Only the customer the notice is for |
 | `incident.reported` | Staff and admins |
+| `stock.low` | Staff and admins. Sent when an order takes a food below `foodseer.ops.low-stock-threshold`: once per crossing, and again only after the food is restocked to the threshold or above and drops below it a second time (Milestone 8, see [command-center.md](command-center.md)). Carries `foodId`, `foodName`, `amount` and `threshold`. |
 
 Order messages carry the order id, what happened, the status and the driver, and never any customer details. That's why they're safe to broadcast to drivers.
 

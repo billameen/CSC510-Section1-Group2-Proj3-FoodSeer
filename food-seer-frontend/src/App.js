@@ -17,6 +17,7 @@ import PersonalDiet from './pages/PersonalDiet';
 import CalorieHistory from './pages/CalorieHistory';
 import RoleRoute from './components/RoleRoute';
 import Dashboard from './pages/Dashboard';
+import CommandCenter from './pages/CommandCenter';
 import Navigation from './components/Navigation';
 import DriverDashboard from './pages/DriverDashboard';
 import AllergyIncidents from './pages/AllergyIncidents';
@@ -155,7 +156,7 @@ function App() {
               </ProtectedRoute>
             } 
           />
-          {/* Admin-only Order Dashboard route */}
+          {/* Admin-only Order report (the static dashboard) */}
           <Route
           path="/order-dashboard"
           element={
@@ -168,6 +169,17 @@ function App() {
           />
 
           {/* Staff & Admin routes */}
+          {/* Kitchen Command Center (M8): live wall-screen board */}
+          <Route
+            path="/command-center"
+            element={
+              <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
+                <AppLayout>
+                  <CommandCenter />
+                </AppLayout>
+              </RoleRoute>
+            }
+          />
           <Route 
             path="/order-management" 
             element={

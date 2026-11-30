@@ -630,3 +630,15 @@ export const getStreamTicket = async () => {
 export const getOrderEvents = async (orderId) => {
   return request(`/api/orders/${orderId}/events`, { fallbackError: 'Failed to load the order timeline' });
 };
+
+// Staff: Command Center numbers for a window (today, 24h or 7d).
+export const getOpsSummary = async (window = 'today') => {
+  return request(`/api/ops/summary?window=${encodeURIComponent(window)}`, {
+    fallbackError: 'Failed to load the Command Center summary',
+  });
+};
+
+// Staff: every open order for the Command Center ticket board, oldest first.
+export const getOpsBoard = async () => {
+  return request('/api/ops/board', { fallbackError: 'Failed to load the ticket board' });
+};

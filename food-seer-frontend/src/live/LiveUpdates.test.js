@@ -2,7 +2,7 @@ import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MemoryRouter } from 'react-router-dom';
-import { LiveUpdatesProvider, LiveStatus, useLiveRefresh } from './LiveUpdates';
+import { LiveUpdatesProvider, LiveStatus, useLiveEvents, useLiveRefresh } from './LiveUpdates';
 
 jest.mock('../services/api', () => ({
   API_BASE_URL: 'http://api',
@@ -116,5 +116,32 @@ describe('LiveUpdatesProvider', () => {
     render(<Watcher types={['order.event']} onRefresh={onRefresh} />);
 
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test('useLiveEvents hands over every matching event at once, with its data', () => {
+    api.isAuthenticated.mockReturnValue(true);
+    const { handle, create } = fakeConnection();
+    const seen = [];
+    const Listener = () => {
+      useLiveEvents(['stock.low', 'resync'], (event) => seen.push(event));
+      return null;
+    };
+
+    render(
+      <MemoryRouter>
+        <LiveUpdatesProvider createConnection={create}>
+          <Listener />
+        </LiveUpdatesProvider>
+      </MemoryRouter>
+    );
+    act(() => {
+      handle.options.onEvent({ type: 'stock.low', id: 1, data: { foodId: 7 } });
+      handle.options.onEvent({ type: 'order.event', id: 2, data: {} });
+      handle.options.onEvent({ type: 'stock.low', id: 3, data: { foodId: 8 } });
+      handle.options.onEvent({ type: 'resync' });
+    });
+
+    expect(seen.map((e) => e.type)).toEqual(['stock.low', 'stock.low', 'resync']);
+    expect(seen[1].data).toEqual({ foodId: 8 });
   });
 });

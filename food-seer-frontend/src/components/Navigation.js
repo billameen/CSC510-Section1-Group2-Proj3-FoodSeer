@@ -169,6 +169,16 @@ const Navigation = () => {
               <>
                 {isStandardUser && <div className="nav-divider"></div>}
                 <button
+                  className={`nav-link staff ${location.pathname === '/command-center' ? 'active' : ''}`}
+                  onClick={() => {
+                    navigate('/command-center');
+                    setMenuOpen(false);
+                  }}
+                >
+                  🍳 Command Center
+                </button>
+
+                <button
                   className={`nav-link staff ${location.pathname === '/order-management' ? 'active' : ''}`}
                   onClick={() => {
                     navigate('/order-management');

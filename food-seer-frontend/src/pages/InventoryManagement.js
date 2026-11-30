@@ -195,7 +195,7 @@ const InventoryManagement = () => {
               onClick={handleDashboard}
               style={{ marginLeft: '10px' }}
             >
-              📊 Inventory Dashboard
+              📊 Inventory report
             </button>
           )}
 

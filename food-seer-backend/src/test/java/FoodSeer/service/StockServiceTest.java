@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.Order;
 import FoodSeer.exception.ResourceNotFoundException;
+import FoodSeer.ops.StockAlerts;
 import FoodSeer.repositories.FoodRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +30,8 @@ class StockServiceTest {
 
     @Mock
     private FoodRepository foods;
+    @Mock
+    private StockAlerts alerts;
     @InjectMocks
     private StockService stock;
 

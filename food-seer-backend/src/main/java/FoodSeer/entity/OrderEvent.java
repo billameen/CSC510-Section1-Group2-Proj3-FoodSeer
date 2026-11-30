@@ -20,7 +20,10 @@ import jakarta.persistence.Table;
  * change it records, so the timeline can't disagree with the order.
  */
 @Entity
-@Table ( name = "order_events", indexes = @Index ( name = "idx_order_events_order", columnList = "order_id" ) )
+// Both indexes are covering for the Command Center stats (V4, see OpsStatsRepository).
+@Table ( name = "order_events", indexes = {
+        @Index ( name = "idx_order_events_order", columnList = "order_id, type, occurred_at" ),
+        @Index ( name = "idx_order_events_type_time", columnList = "type, occurred_at, order_id" ) } )
 public class OrderEvent {
 
     @Id

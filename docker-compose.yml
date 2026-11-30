@@ -63,6 +63,9 @@ services:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/foodseer
+      # Empty by default. SPRING_PROFILES_ACTIVE=demo docker compose up loads
+      # the Command Center demo seed (docs/command-center.md). Never use perf here.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: foodseer
       APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env (cp .env.example .env, then openssl rand -hex 32)}
