@@ -30,7 +30,9 @@ import FoodSeer.seed.SeedPlan.Spec;
  * Seeds bypass the order service on purpose: going through it would reserve
  * stock, write outbox rows and push live events for thousands of orders, and
  * Hibernate can't batch inserts when ids are IDENTITY. Order ids are handed
- * out here from MAX(id) + 1 so each order's lines and events can point at it
+ * out here from one past the highest order id in orders, order_events and
+ * outbox_events (the last two have no foreign key, so a deleted order can
+ * leave rows behind), so each order's lines and events can point at it
  * without reading generated keys back; seeding runs once at startup, before
  * anyone can place an order. With rewriteBatchedStatements=true (see
  * application.properties) each batch goes to MySQL as one multi-row INSERT.
@@ -149,7 +151,14 @@ public class SeedWriter {
 
     /** Inserts the orders and everything that hangs off them; returns the event count. */
     private int write ( final List<SeedOrder> orders ) {
-        final Long max = jdbc.queryForObject( "SELECT COALESCE(MAX(id), 0) FROM orders", Long.class );
+        // Past every order id still in use anywhere. order_events and the outbox
+        // have no foreign key to orders, so a deleted order can leave rows
+        // behind; reusing its id would hand them to a seeded order.
+        final Long max = jdbc.queryForObject( """
+                SELECT GREATEST((SELECT COALESCE(MAX(id), 0) FROM orders),
+                                (SELECT COALESCE(MAX(order_id), 0) FROM order_events),
+                                (SELECT COALESCE(MAX(order_id), 0) FROM outbox_events))
+                """, Long.class );
         long id = ( max == null ? 0 : max ) + 1;
 
         final List<Object[]> orderRows = new ArrayList<>();
