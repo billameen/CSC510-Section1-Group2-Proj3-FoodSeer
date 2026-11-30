@@ -2,6 +2,19 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllFoods, createFood, updateFood, deleteFood, getCurrentUser, getAllergens } from '../services/api';
 
+// Meals a dish can be planned for in the weekly meal planner. None ticked
+// means any meal (the default for new dishes).
+const MEAL_TYPE_OPTIONS = [
+  { value: 'BREAKFAST', label: 'Breakfast' },
+  { value: 'LUNCH', label: 'Lunch' },
+  { value: 'DINNER', label: 'Dinner' }
+];
+
+const mealTypesLabel = (mealTypes) =>
+  mealTypes && mealTypes.length > 0
+    ? MEAL_TYPE_OPTIONS.filter(m => mealTypes.includes(m.value)).map(m => m.label).join(', ')
+    : 'Any';
+
 const InventoryManagement = () => {
   const [foods, setFoods] = useState([]);
   // Shared, site-wide allergen list (same source Personal Diet and the
@@ -16,7 +29,8 @@ const InventoryManagement = () => {
     amount: 0,
     price: 0,
     calories: '',
-    allergies: []
+    allergies: [],
+    mealTypes: []
   });
   const [currentUser, setCurrentUser] = useState(null);
   const navigate = useNavigate();
@@ -67,7 +81,8 @@ const InventoryManagement = () => {
       amount: 0,
       price: 0,
       calories: '',
-      allergies: []
+      allergies: [],
+      mealTypes: []
     });
     setEditingFood(null);
     setShowAddForm(false);
@@ -79,6 +94,15 @@ const InventoryManagement = () => {
       allergies: prev.allergies.includes(allergen)
         ? prev.allergies.filter(a => a !== allergen)
         : [...prev.allergies, allergen]
+    }));
+  };
+
+  const handleMealTypeToggle = (mealType) => {
+    setFormData(prev => ({
+      ...prev,
+      mealTypes: prev.mealTypes.includes(mealType)
+        ? prev.mealTypes.filter(m => m !== mealType)
+        : [...prev.mealTypes, mealType]
     }));
   };
 
@@ -96,7 +120,8 @@ const InventoryManagement = () => {
         amount: parseInt(formData.amount),
         price: parseInt(formData.price),
         calories: formData.calories === '' ? null : parseInt(formData.calories),
-        allergies: formData.allergies
+        allergies: formData.allergies,
+        mealTypes: formData.mealTypes
       };
 
       await createFood(foodData);
@@ -116,7 +141,8 @@ const InventoryManagement = () => {
       amount: food.amount,
       price: food.price,
       calories: food.calories != null ? String(food.calories) : '',
-      allergies: food.allergies || []
+      allergies: food.allergies || [],
+      mealTypes: food.mealTypes || []
     });
     setShowAddForm(true);
   };
@@ -135,7 +161,8 @@ const InventoryManagement = () => {
         amount: parseInt(formData.amount),
         price: parseInt(formData.price),
         calories: formData.calories === '' ? null : parseInt(formData.calories),
-        allergies: formData.allergies
+        allergies: formData.allergies,
+        mealTypes: formData.mealTypes
       };
 
       await updateFood(foodData);
@@ -301,6 +328,22 @@ const InventoryManagement = () => {
               )}
             </div>
 
+            <div className="form-group">
+              <label>Meals it can be planned for (none means any meal)</label>
+              <div className="allergens-grid">
+                {MEAL_TYPE_OPTIONS.map(meal => (
+                  <label key={meal.value} className="allergen-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={formData.mealTypes.includes(meal.value)}
+                      onChange={() => handleMealTypeToggle(meal.value)}
+                    />
+                    <span>{meal.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
             <div className="form-actions">
               <button type="button" className="cancel-button" onClick={resetForm}>
                 Cancel
@@ -328,6 +371,7 @@ const InventoryManagement = () => {
                 <th>Stock</th>
                 <th>Rating</th>
                 <th>Allergies</th>
+                <th>Meals</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -356,6 +400,7 @@ const InventoryManagement = () => {
                     )}
                   </td>
                   <td>{food.allergies && food.allergies.length > 0 ? food.allergies.join(', ') : 'None'}</td>
+                  <td>{mealTypesLabel(food.mealTypes)}</td>
                   <td className="actions-cell">
                     <button
                       className="edit-button"
