@@ -117,7 +117,12 @@ public class OllamaChatClient implements ChatModelClient {
 
     @Override
     public String complete(final List<ChatTurn> conversation) {
-        final String body = buildRequestBody(conversation);
+        return complete(conversation, replySchema());
+    }
+
+    @Override
+    public String complete(final List<ChatTurn> conversation, final JsonNode format) {
+        final String body = buildRequestBody(conversation, format);
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
 
@@ -152,10 +157,23 @@ public class OllamaChatClient implements ChatModelClient {
      * @return the request body
      */
     String buildRequestBody(final List<ChatTurn> conversation) {
+        return buildRequestBody(conversation, replySchema());
+    }
+
+    /**
+     * Builds the JSON body for /api/chat with a given answer schema.
+     *
+     * @param conversation
+     *            the messages to send
+     * @param format
+     *            the JSON schema for the answer
+     * @return the request body
+     */
+    String buildRequestBody(final List<ChatTurn> conversation, final JsonNode format) {
         final ObjectNode request = objectMapper.createObjectNode();
         request.put("model", model);
         request.put("stream", false);
-        request.set("format", replySchema());
+        request.set("format", format == null ? replySchema() : format.deepCopy());
         request.putObject("options").put("temperature", TEMPERATURE);
         final ArrayNode messages = request.putArray("messages");
         for (final ChatTurn turn : conversation) {

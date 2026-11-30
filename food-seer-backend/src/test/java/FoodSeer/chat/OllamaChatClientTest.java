@@ -103,6 +103,26 @@ class OllamaChatClientTest {
     }
 
     @Test
+    void sendsTheSchemaTheCallerAsksFor() throws Exception {
+        final AtomicReference<String> sent = new AtomicReference<>();
+        final String url = startFakeOllama(200, "{\"message\":{\"content\":\"{}\"}}", 0, sent);
+        final com.fasterxml.jackson.databind.node.ObjectNode schema = new ObjectMapper().createObjectNode();
+        schema.put("type", "object");
+        schema.putObject("properties").putObject("summary").put("type", "string");
+
+        new OllamaChatClient(url, "m", 2000).complete(List.of(ChatTurn.user("hi")), schema);
+
+        final JsonNode format = new ObjectMapper().readTree(sent.get()).get("format");
+        assertEquals(schema, format);
+    }
+
+    @Test
+    void clientsWithoutSchemaSupportFallBackToThePlainCall() {
+        final ChatModelClient plain = conversation -> "plain";
+        assertEquals("plain", plain.complete(List.of(ChatTurn.user("hi")), new ObjectMapper().createObjectNode()));
+    }
+
+    @Test
     void trailingSlashesInTheUrlAreIgnored() {
         final OllamaChatClient client = new OllamaChatClient("http://localhost:11434//", "m", 1000);
         assertEquals("http://localhost:11434/api/chat", client.getChatUrl());
