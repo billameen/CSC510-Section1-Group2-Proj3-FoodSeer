@@ -7,7 +7,7 @@ import java.util.List;
 import FoodSeer.entity.Food;
 
 /** The 31-dish menu DataInitializer seeds, with its real prices, calories and meal-type tags. */
-final class SeedMenu {
+public final class SeedMenu {
 
     /** name, stock, price, calories, then allergen tags. */
     static final Object[][] ROWS = { { "COFFEE", 50, 3, 5, "CAFFEINE" }, { "TEA", 40, 2, 2, "CAFFEINE" },
@@ -38,7 +38,7 @@ final class SeedMenu {
     private SeedMenu() {
     }
 
-    static List<Food> foods() {
+    public static List<Food> foods() {
         final List<Food> foods = new ArrayList<>();
         for (int i = 0; i < ROWS.length; i++) {
             final Object[] row = ROWS[i];
@@ -55,7 +55,7 @@ final class SeedMenu {
         return foods;
     }
 
-    static Food byName(final List<Food> foods, final String name) {
+    public static Food byName(final List<Food> foods, final String name) {
         return foods.stream().filter(f -> f.getFoodName().equals(name)).findFirst().orElseThrow();
     }
 
