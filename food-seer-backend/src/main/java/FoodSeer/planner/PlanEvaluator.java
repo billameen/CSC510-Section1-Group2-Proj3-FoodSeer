@@ -21,6 +21,9 @@ public final class PlanEvaluator {
     /** Days within this share of the target are close; further is off. */
     public static final double CLOSE = 0.20;
 
+    /** A week costing at least this share of its cap is treated as held back by the cap. */
+    static final double CAP_BINDS = 0.95;
+
     /** How a day's calories compare with the target. */
     public enum DayStatus {
         /** Within 10%. */
@@ -140,7 +143,11 @@ public final class PlanEvaluator {
         if (weeklyPriceCap != null && cost > weeklyPriceCap) {
             warnings.add("This week costs $" + cost + ", over your $" + weeklyPriceCap + " cap.");
         }
-        if (offDays > 0 && safeDishCount >= 0) {
+        if (offDays > 0 && weeklyPriceCap != null && cost >= weeklyPriceCap * CAP_BINDS) {
+            // The money ran out before the calories did.
+            warnings.add(offDays + (offDays == 1 ? " day misses" : " days miss") + " the calorie target within your $"
+                    + weeklyPriceCap + " cap. A higher cap would help.");
+        } else if (offDays > 0 && safeDishCount >= 0) {
             warnings.add("Only " + safeDishCount + (safeDishCount == 1 ? " dish is" : " dishes are")
                     + " safe for your allergies and in stock, so " + offDays + (offDays == 1 ? " day misses" : " days miss")
                     + " the calorie target.");

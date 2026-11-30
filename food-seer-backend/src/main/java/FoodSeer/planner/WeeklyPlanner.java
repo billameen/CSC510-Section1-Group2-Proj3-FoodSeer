@@ -67,6 +67,15 @@ public final class WeeklyPlanner {
     /** Local search stops after this many passes even if it is still improving. */
     static final int MAX_PASSES = 60;
 
+    /** Pair moves stop after this many passes even if they still improve. */
+    static final int MAX_PAIR_PASSES = 30;
+
+    /** Cheaper options tried for the meal giving up money in a pair move. */
+    static final int PAIR_OPTIONS = 8;
+
+    /** Richest and poorest days paired up in a pair move. */
+    static final int PAIR_DAYS = 3;
+
     /** How many of the best alternatives a swap chooses among. */
     static final int SWAP_CHOICES = 5;
 
@@ -184,6 +193,9 @@ public final class WeeklyPlanner {
             week.overspendCost = -1;
             repairToCap(week);
             localSearch(week);
+            if (!week.allOnTarget()) {
+                pairSearch(week);
+            }
             if (best == null || week.calorieCost() < best.calorieCost() - 1e-9) {
                 best = week;
             }
@@ -402,6 +414,78 @@ public final class WeeklyPlanner {
             if (!improved) {
                 return;
             }
+        }
+    }
+
+    /**
+     * Under a tight cap, a single meal change can't move money from a day
+     * that is on target to a day that is short: making one meal cheaper and
+     * another dearer only pays off together. This tries such pairs between the
+     * richest and the poorest days, keeping the week under the cap, so a
+     * shortfall is spread instead of landing on a few days.
+     */
+    private void pairSearch(final Week week) {
+        for (int pass = 0; pass < MAX_PAIR_PASSES; pass++) {
+            final List<Integer> days = new ArrayList<>();
+            for (int d = 0; d < MealSlot.DAYS; d++) {
+                days.add(d);
+            }
+            days.sort(Comparator.comparingInt(d -> week.dayCalories[d]));
+            double bestGain = -1e-6;
+            int bestA = -1;
+            int bestB = -1;
+            Combo bestComboA = null;
+            Combo bestComboB = null;
+            for (int r = 0; r < PAIR_DAYS; r++) {
+                final int rich = days.get(days.size() - 1 - r);
+                for (int a = rich * 3; a < rich * 3 + 3; a++) {
+                    final Combo nowA = week.chosen[a];
+                    if (!week.active[a] || week.locked[a] || nowA == null) {
+                        continue;
+                    }
+                    final List<Candidate> cheaper = new ArrayList<>();
+                    for (final Combo combo : week.combosFor(a)) {
+                        if (combo.price < nowA.price && week.allowedIgnoringCap(a, combo)) {
+                            cheaper.add(new Candidate(combo, week.delta(a, combo)));
+                        }
+                    }
+                    cheaper.sort(Comparator.comparingDouble(Candidate::delta));
+                    for (final Candidate give : cheaper.subList(0, Math.min(PAIR_OPTIONS, cheaper.size()))) {
+                        week.assign(a, give.combo());
+                        for (int q = 0; q < PAIR_DAYS; q++) {
+                            final int poor = days.get(q);
+                            if (poor == rich) {
+                                continue;
+                            }
+                            for (int b = poor * 3; b < poor * 3 + 3; b++) {
+                                if (!week.active[b] || week.locked[b]) {
+                                    continue;
+                                }
+                                for (final Combo take : week.combosFor(b)) {
+                                    if (week.chosen[b] != null && take.sameDishes(week.chosen[b])
+                                            || !week.allowed(b, take)) {
+                                        continue;
+                                    }
+                                    final double gain = give.delta() + week.delta(b, take);
+                                    if (gain < bestGain) {
+                                        bestGain = gain;
+                                        bestA = a;
+                                        bestB = b;
+                                        bestComboA = give.combo();
+                                        bestComboB = take;
+                                    }
+                                }
+                            }
+                        }
+                        week.assign(a, nowA);
+                    }
+                }
+            }
+            if (bestA < 0) {
+                return;
+            }
+            week.assign(bestA, bestComboA);
+            week.assign(bestB, bestComboB);
         }
     }
 

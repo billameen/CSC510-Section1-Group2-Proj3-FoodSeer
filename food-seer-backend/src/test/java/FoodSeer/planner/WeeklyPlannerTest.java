@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -185,8 +186,25 @@ class WeeklyPlannerTest {
         final WeeklyPlanner.Result result = plan(menu, null, constraints);
 
         assertTrue(result.report().weeklyCost() <= 40);
-        assertTrue(result.report().hasWarnings());
+        assertTrue(result.report().warnings().stream().anyMatch(w -> w.endsWith("within your $40 cap. A higher cap would help.")),
+                result.report().warnings().toString());
         assertHardRules(result, constraints, ids(dishes(menu, null, constraints)));
+    }
+
+    @Test
+    void aTightCapSpreadsTheShortfallInsteadOfStarvingSomeDays() {
+        // Peanut and milk allergies leave mostly pricey dinners; $500 can't buy 2000 kcal every day.
+        final List<Food> menu = SeedMenu.foods();
+        final PlanConstraints constraints = PlanConstraints.of(2000, 500);
+
+        final WeeklyPlanner.Result result = plan(menu, "PEANUTS, MILK", constraints);
+
+        assertTrue(result.report().weeklyCost() <= 500);
+        final IntSummaryStatistics days = result.report().days().stream()
+                .mapToInt(PlanEvaluator.DayReport::calories).summaryStatistics();
+        assertTrue(days.getMax() - days.getMin() < 300, "days range from " + days.getMin() + " to " + days.getMax());
+        assertTrue(days.getMin() >= 1500, "no day falls below 75% of the target: " + days.getMin());
+        assertHardRules(result, constraints, ids(dishes(menu, "PEANUTS, MILK", constraints)));
     }
 
     @Test
