@@ -3590,6 +3590,7 @@ body.cc-kiosk .app-content {
 
 .mp-day-warnings {
   font-size: 12px;
+  padding-left: 14px;
 }
 
 .mp-assistant label {
@@ -3625,13 +3626,18 @@ body.cc-kiosk .app-content {
   margin: 0 auto 30px;
   display: grid;
   grid-template-columns: repeat(7, minmax(150px, 1fr));
-  gap: 10px;
+  /* Header, breakfast, lunch, dinner: each row lines up across the week. */
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
+  gap: 8px 10px;
   overflow-x: auto;
+  text-align: left;
 }
 
 .mp-day {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
   gap: 8px;
 }
 
