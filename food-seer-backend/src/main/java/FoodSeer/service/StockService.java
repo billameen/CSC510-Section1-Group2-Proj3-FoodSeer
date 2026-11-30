@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.Order;
 import FoodSeer.exception.ResourceNotFoundException;
+import FoodSeer.ops.StockAlerts;
 import FoodSeer.repositories.FoodRepository;
 
 /**
@@ -22,13 +23,17 @@ import FoodSeer.repositories.FoodRepository;
 public class StockService {
 
     private final FoodRepository foods;
+    private final StockAlerts    alerts;
 
     /**
      * @param foods
      *            food repository
+     * @param alerts
+     *            sends stock.low when a reservation crosses the threshold
      */
-    public StockService ( final FoodRepository foods ) {
+    public StockService ( final FoodRepository foods, final StockAlerts alerts ) {
         this.foods = foods;
+        this.alerts = alerts;
     }
 
     /**
@@ -77,8 +82,11 @@ public class StockService {
         // 2. Only then decrement.
         for ( final Map.Entry<Long, Integer> line : wanted.entrySet() ) {
             final Food food = loaded.get( line.getKey() );
-            food.setAmount( food.getAmount() - line.getValue() );
+            final int before = food.getAmount();
+            food.setAmount( before - line.getValue() );
             foods.save( food );
+            // Same transaction and row lock, so the alert can't disagree with the stock.
+            alerts.reserved( food, before, food.getAmount() );
         }
 
         final List<Food> units = new ArrayList<>();
