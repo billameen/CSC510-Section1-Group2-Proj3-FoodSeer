@@ -81,8 +81,8 @@ import FoodSeer.service.impl.JwtAuthenticationEntryPoint;
 @WebMvcTest(controllers = {
     AllergenController.class, AllergyHandoffController.class, AuthController.class, ChatController.class,
     DriverStatsController.class, FoodController.class, IncidentController.class, InventoryController.class,
-    NotificationController.class, OpsController.class, OrderController.class, StreamController.class,
-    UserController.class
+    MealPlanController.class, NotificationController.class, OpsController.class, OrderController.class,
+    StreamController.class, UserController.class
 }, properties = {
     "app.jwt-secret=Zm9vZHNlZXItdGVzdC1vbmx5LXNpZ25pbmcta2V5LTMyaXRlbXM=",
     "app.jwt-expiration-milliseconds=60000"
@@ -146,6 +146,8 @@ class AuthorizationMatrixTest {
     private NotificationService notificationService;
     @MockBean
     private FoodSeer.ops.OpsService opsService;
+    @MockBean
+    private FoodSeer.service.MealPlanService mealPlanService;
 
     /** One row of the matrix. */
     record Row(String method, String path, String body, String expected) {
@@ -241,6 +243,18 @@ class AuthorizationMatrixTest {
 
             // Chat
             row("POST", "/api/chat", "{\"message\":\"hi\"}", "401 OK 403 OK OK"),
+
+            // Weekly meal planner (M7): customers only; another customer's plan is a 404 from the service
+            row("POST", "/api/meal-plans", "{}", "401 OK 403 403 403"),
+            row("GET", "/api/meal-plans/current", null, "401 OK 403 403 403"),
+            row("GET", "/api/meal-plans/current?weekStart=2026-11-30", null, "401 OK 403 403 403"),
+            row("POST", "/api/meal-plans/1/meals/2026-12-02/LUNCH/swap", null, "401 OK 403 403 403"),
+            row("PUT", "/api/meal-plans/1/meals/2026-12-02/LUNCH/lock", "{\"locked\":true}", "401 OK 403 403 403"),
+            row("POST", "/api/meal-plans/1/meals/2026-12-02/LUNCH/move",
+                "{\"toDate\":\"2026-12-03\",\"toMealType\":\"LUNCH\"}", "401 OK 403 403 403"),
+            row("POST", "/api/meal-plans/1/meals/2026-12-02/LUNCH/order", null, "401 OK 403 403 403"),
+            row("POST", "/api/meal-plans/1/days/2026-12-02/order", null, "401 OK 403 403 403"),
+            row("POST", "/api/meal-plans/1/meals/2026-12-02/LUNCH/eaten", null, "401 OK 403 403 403"),
 
             // Command Center (M8)
             row("GET", "/api/ops/summary", null, "401 403 403 OK OK"),
