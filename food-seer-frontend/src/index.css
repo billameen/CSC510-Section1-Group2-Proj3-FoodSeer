@@ -3511,3 +3511,336 @@ body.cc-kiosk .app-content {
     grid-template-columns: 1fr;
   }
 }
+
+/* Weekly meal planner (Milestone 7) */
+.mp-page .recommendations-header p {
+  margin: 4px 0 0;
+}
+
+.mp-muted {
+  color: #666666;
+  font-size: 13px;
+  margin: 0;
+}
+
+.mp-message {
+  max-width: 1200px;
+  margin: 0 auto 16px;
+}
+
+.mp-notice {
+  background: #e8f7eb;
+  border: 1px solid #0aac23;
+  color: #0b5d19;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.mp-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  margin-top: 16px;
+}
+
+.mp-settings-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: #333333;
+}
+
+.mp-settings-row input[type='number'] {
+  width: 140px;
+  padding: 8px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+}
+
+.mp-skip {
+  border: 1px solid #dddddd;
+  border-radius: 6px;
+  padding: 6px 12px;
+  display: flex;
+  gap: 12px;
+}
+
+.mp-skip label {
+  flex-direction: row;
+  align-items: center;
+}
+
+.mp-summary-text {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.mp-cost {
+  margin: 0;
+}
+
+.mp-warnings,
+.mp-day-warnings {
+  color: #9a5b00;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.mp-day-warnings {
+  font-size: 12px;
+}
+
+.mp-assistant label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.mp-assistant-row {
+  display: flex;
+  gap: 8px;
+}
+
+.mp-assistant-row input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+}
+
+.mp-tweak-result {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.mp-applied {
+  color: #0b5d19;
+}
+
+.mp-grid {
+  max-width: 1200px;
+  margin: 0 auto 30px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.mp-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mp-day-head {
+  background: white;
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.mp-day--today .mp-day-head {
+  outline: 2px solid #007bff;
+}
+
+.mp-day-name {
+  font-weight: 600;
+}
+
+.mp-bar {
+  position: relative;
+  height: 8px;
+  background: #eeeeee;
+  border-radius: 4px;
+  margin: 8px 0 4px;
+  overflow: hidden;
+}
+
+.mp-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.mp-bar-target {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #333333;
+}
+
+.mp-day-kcal {
+  font-size: 12px;
+  color: #444444;
+}
+
+.mp-meal {
+  background: white;
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: 2px solid transparent;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mp-meal[draggable='true'] {
+  cursor: grab;
+}
+
+.mp-meal--locked {
+  border-color: #007bff;
+}
+
+.mp-meal--ordered {
+  background: #f3f8ff;
+}
+
+.mp-meal--eaten {
+  opacity: 0.7;
+}
+
+.mp-meal--skipped {
+  background: #fafafa;
+  box-shadow: none;
+  border: 1px dashed #dddddd;
+}
+
+.mp-meal--working {
+  opacity: 0.6;
+}
+
+.mp-meal--swapped {
+  animation: mp-swap 0.7s ease;
+}
+
+@keyframes mp-swap {
+  0% { transform: rotateY(90deg); background: #e8f7eb; }
+  60% { transform: rotateY(0deg); background: #e8f7eb; }
+  100% { background: white; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-meal--swapped {
+    animation: none;
+  }
+}
+
+.mp-meal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mp-meal-type {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #666666;
+}
+
+.mp-icon-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.35;
+  font-size: 14px;
+}
+
+.mp-icon-button.mp-pinned {
+  opacity: 1;
+}
+
+.mp-dishes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mp-dish-name {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.mp-dish-meta {
+  display: block;
+  font-size: 12px;
+  color: #555555;
+}
+
+.mp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.mp-badge {
+  font-size: 10px;
+  background: #fff4e0;
+  color: #8a4b00;
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+
+.mp-meal-total {
+  font-size: 12px;
+  color: #333333;
+  border-top: 1px solid #eeeeee;
+  padding-top: 4px;
+}
+
+.mp-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.mp-chip {
+  font-size: 11px;
+  background: #e6f0ff;
+  color: #0b4aa2;
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+
+.mp-chip--eaten {
+  background: #e8f7eb;
+  color: #0b5d19;
+}
+
+.mp-meal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.mp-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #007bff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.mp-link:disabled {
+  color: #999999;
+  cursor: default;
+}
+
+.mp-chart {
+  position: relative;
+  height: 280px;
+}

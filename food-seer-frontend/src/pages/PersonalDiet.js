@@ -279,6 +279,10 @@ const PersonalDiet = () => {
           >
             History
           </button>
+          {/* plans a whole week that fits this goal, the customer's allergies and budget */}
+          <button className="nav-button" onClick={() => navigate('/meal-planner')}>
+            Plan my week
+          </button>
           {cartItemCount > 0 && (
             <button
               className="nav-button"

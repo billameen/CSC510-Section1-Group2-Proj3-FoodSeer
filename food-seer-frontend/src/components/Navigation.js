@@ -161,6 +161,16 @@ const Navigation = () => {
                 >
                   🔥 Personal Diet
                 </button>
+
+                <button
+                  className={`nav-link ${location.pathname === '/meal-planner' ? 'active' : ''}`}
+                  onClick={() => {
+                    navigate('/meal-planner');
+                    setMenuOpen(false);
+                  }}
+                >
+                  🗓️ Meal Planner
+                </button>
               </>
             )}
 
