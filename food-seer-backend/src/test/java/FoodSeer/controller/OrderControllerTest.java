@@ -74,6 +74,10 @@ class OrderControllerTest {
     // needed to clear meal_logs below before userRepository.deleteAll() runs
     @Autowired
     private MealLogRepository mealLogRepository;
+
+    /** Meal plans reference users too, so they go before users (Milestone 7). */
+    @Autowired
+    private FoodSeer.repositories.MealPlanRepository mealPlanRepository;
     
     /** Repository for driver stats */
     @Autowired
@@ -88,6 +92,7 @@ class OrderControllerTest {
         driverStatsRepository.deleteAll();
         // clear meal_logs before users, same reasoning as orders above: its FK blocks user deletion otherwise
         mealLogRepository.deleteAll();
+        mealPlanRepository.deleteAll();
         foodRepository.deleteAll();
         userRepository.deleteAll();
 

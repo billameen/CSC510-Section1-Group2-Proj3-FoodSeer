@@ -182,6 +182,17 @@ public class FoodServiceImpl implements FoodService {
         return false;
     }
 
+    @Override
+    @Transactional
+    public FoodDto setMealTypes ( final String name, final List<String> mealTypes ) {
+        final List<String> tidy = FoodSeer.constant.MealType.normalizeAll( mealTypes );
+        final Food food = foodRepository.findByActiveTrue().stream()
+                .filter( f -> name != null && name.equals( f.getFoodName() ) ).findFirst()
+                .orElseThrow( () -> new ResourceNotFoundException( "Food does not exist with name " + name ) );
+        food.setMealTypes( tidy );
+        return FoodMapper.mapToFoodDto( foodRepository.saveAndFlush( food ) );
+    }
+
     /**
      * Returns true if the recipe already exists in the database.
      *

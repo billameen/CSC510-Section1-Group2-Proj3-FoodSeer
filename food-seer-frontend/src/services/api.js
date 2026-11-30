@@ -642,3 +642,74 @@ export const getOpsSummary = async (window = 'today') => {
 export const getOpsBoard = async () => {
   return request('/api/ops/board', { fallbackError: 'Failed to load the ticket board' });
 };
+
+// Customer: weekly meal planner (Milestone 7). Dates are 'YYYY-MM-DD';
+// meal types are BREAKFAST, LUNCH or DINNER. Every call returns the whole plan.
+const mealPath = (planId, date, mealType) =>
+  `/api/meal-plans/${planId}/meals/${date}/${encodeURIComponent(mealType)}`;
+
+// The customer's plan for the week holding weekStart (this week if omitted). 404 if none yet.
+export const getCurrentMealPlan = async (weekStart) => {
+  const query = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
+  return request(`/api/meal-plans/current${query}`, { fallbackError: 'Failed to load your meal plan' });
+};
+
+// Plans or replans a week. settings may hold weekStart, dailyCalorieTarget,
+// weeklyPriceCap (0 removes the cap), maxRepeats, avoidFoodIds, preferFoodIds, skipMeals.
+export const generateMealPlan = async (settings = {}) => {
+  return request('/api/meal-plans', { method: 'POST', body: settings, fallbackError: 'Failed to plan your week' });
+};
+
+export const swapPlannedMeal = async (planId, date, mealType) => {
+  return request(`${mealPath(planId, date, mealType)}/swap`, {
+    method: 'POST',
+    fallbackError: 'Failed to swap that meal',
+  });
+};
+
+export const lockPlannedMeal = async (planId, date, mealType, locked) => {
+  return request(`${mealPath(planId, date, mealType)}/lock`, {
+    method: 'PUT',
+    body: { locked },
+    fallbackError: 'Failed to update that meal',
+  });
+};
+
+// The two meals trade places; the server checks the rules again.
+export const movePlannedMeal = async (planId, date, mealType, toDate, toMealType) => {
+  return request(`${mealPath(planId, date, mealType)}/move`, {
+    method: 'POST',
+    body: { toDate, toMealType },
+    fallbackError: 'Failed to move that meal',
+  });
+};
+
+export const orderPlannedMeal = async (planId, date, mealType) => {
+  return request(`${mealPath(planId, date, mealType)}/order`, {
+    method: 'POST',
+    fallbackError: 'Failed to order that meal',
+  });
+};
+
+export const orderPlannedDay = async (planId, date) => {
+  return request(`/api/meal-plans/${planId}/days/${date}/order`, {
+    method: 'POST',
+    fallbackError: "Failed to order that day's meals",
+  });
+};
+
+export const markPlannedMealEaten = async (planId, date, mealType) => {
+  return request(`${mealPath(planId, date, mealType)}/eaten`, {
+    method: 'POST',
+    fallbackError: 'Failed to mark that meal as eaten',
+  });
+};
+
+// Ask the assistant to change the plan in plain words. 503 if the model is down.
+export const tweakMealPlan = async (planId, message) => {
+  return request(`/api/meal-plans/${planId}/tweak`, {
+    method: 'POST',
+    body: { message },
+    fallbackError: 'The assistant could not change your plan',
+  });
+};

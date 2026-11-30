@@ -13,6 +13,7 @@ import UserManagement from './pages/UserManagement';
 import Chatbot from './pages/Chatbot';
 import Quiz from './pages/Quiz';
 import PersonalDiet from './pages/PersonalDiet';
+import MealPlanner from './pages/MealPlanner';
 // the new per-day calorie-consumption history page, linked from Personal Diet's "History" button
 import CalorieHistory from './pages/CalorieHistory';
 import RoleRoute from './components/RoleRoute';
@@ -102,6 +103,17 @@ function App() {
                   <PersonalDiet />
                 </AppLayout>
               </ProtectedRoute>
+            }
+          />
+          {/* Weekly meal planner (Milestone 7): customers only, linked from Personal Diet */}
+          <Route
+            path="/meal-planner"
+            element={
+              <RoleRoute roles={['ROLE_CUSTOMER']}>
+                <AppLayout>
+                  <MealPlanner />
+                </AppLayout>
+              </RoleRoute>
             }
           />
           {/* Calorie history: per-day consumption, linked from Personal Diet's "History" button */}

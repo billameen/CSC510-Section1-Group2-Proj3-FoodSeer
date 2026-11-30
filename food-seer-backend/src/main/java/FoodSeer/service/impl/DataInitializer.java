@@ -27,6 +27,7 @@ import FoodSeer.repositories.AllergenRepository;
 @Component
 public class DataInitializer {
 
+
     private static final Logger logger = LoggerFactory.getLogger(DataInitializer.class);
 
     private final UserRepository userRepository;
@@ -192,6 +193,7 @@ public class DataInitializer {
             calorieByName.put("FRUIT SALAD", 130);
             for (final Food food : sampleFoods) {
                 food.setCalories(calorieByName.get(food.getFoodName()));
+                food.setMealTypes(FoodSeer.constant.SeedMealTypes.forDish(food.getFoodName()));
             }
 
             // Save all sample foods

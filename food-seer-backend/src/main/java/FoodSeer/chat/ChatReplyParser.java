@@ -66,8 +66,12 @@ public final class ChatReplyParser {
     /**
      * Finds the answer's JSON object: the whole text, then a code fence, then
      * the span from the first "{" to the last "}".
+     *
+     * @param text
+     *            what the model wrote, trimmed
+     * @return the object, or null if there is none
      */
-    private static JsonNode findJsonObject(final String text) {
+    public static JsonNode findJsonObject(final String text) {
         final JsonNode whole = readObject(text);
         if (whole != null) {
             return whole;

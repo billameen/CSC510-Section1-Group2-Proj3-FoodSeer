@@ -78,6 +78,19 @@ public interface FoodService {
     FoodDto updateFood(final String name, final int amount, final int price, final List<String> allergies, final Integer calories);
 
     /**
+     * Sets the meals a dish may be planned for.
+     *
+     * @param name
+     *            the food's name
+     * @param mealTypes
+     *            BREAKFAST, LUNCH and/or DINNER; empty means any meal
+     * @return the updated food
+     * @throws IllegalArgumentException
+     *             if a meal type is not breakfast, lunch or dinner
+     */
+    FoodDto setMealTypes(final String name, final List<String> mealTypes);
+
+    /**
      * Returns true if the food already exists in the database.
      *
      * @param name
