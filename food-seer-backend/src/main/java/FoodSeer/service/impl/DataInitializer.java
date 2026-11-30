@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -47,7 +48,9 @@ public class DataInitializer {
         this.passwordEncoder = passwordEncoder;
     }
 
+    // Before the demo and perf seeds (@Order(10)), which need the menu.
     @EventListener(ApplicationReadyEvent.class)
+    @Order(0)
     public void onApplicationReady() {
         // Create the default admin only if there is none. An existing admin's
         // password is never touched here; change it from the app instead.
