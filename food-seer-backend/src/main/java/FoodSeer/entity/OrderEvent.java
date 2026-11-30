@@ -20,7 +20,8 @@ import jakarta.persistence.Table;
  * change it records, so the timeline can't disagree with the order.
  */
 @Entity
-@Table ( name = "order_events", indexes = @Index ( name = "idx_order_events_order", columnList = "order_id" ) )
+@Table ( name = "order_events", indexes = { @Index ( name = "idx_order_events_order", columnList = "order_id" ),
+        @Index ( name = "idx_order_events_type_time", columnList = "type, occurred_at" ) } )
 public class OrderEvent {
 
     @Id
