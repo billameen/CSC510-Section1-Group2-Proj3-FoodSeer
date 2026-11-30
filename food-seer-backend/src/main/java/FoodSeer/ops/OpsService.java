@@ -3,21 +3,33 @@ package FoodSeer.ops;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import FoodSeer.constant.OrderStatus;
+import FoodSeer.dto.OpsBoardDto;
+import FoodSeer.dto.OpsBoardDto.Item;
+import FoodSeer.dto.OpsBoardDto.Ticket;
 import FoodSeer.dto.OpsSummaryDto;
 import FoodSeer.dto.OpsSummaryDto.Config;
 import FoodSeer.dto.OpsSummaryDto.DayStat;
 import FoodSeer.dto.OpsSummaryDto.OrdersPerHour;
 import FoodSeer.dto.OpsSummaryDto.StageStat;
 import FoodSeer.dto.OpsSummaryDto.Totals;
+import FoodSeer.entity.AllergyAcknowledgment;
+import FoodSeer.entity.Order;
+import FoodSeer.entity.OrderLine;
+import FoodSeer.repositories.AllergyAcknowledgmentRepository;
+import FoodSeer.repositories.OrderRepository;
 
 /**
  * Builds the Command Center summary. All the counting happens in SQL
@@ -27,18 +39,91 @@ import FoodSeer.dto.OpsSummaryDto.Totals;
 @Service
 public class OpsService {
 
-    private final OpsStatsRepository stats;
-    private final OpsProperties      props;
+    /** The board's columns, in order. */
+    static final List<OrderStatus> OPEN = List.of( OrderStatus.PLACED, OrderStatus.CLAIMED, OrderStatus.PICKED_UP );
+
+    private final OpsStatsRepository              stats;
+    private final OpsProperties                   props;
+    private final OrderRepository                 orders;
+    private final AllergyAcknowledgmentRepository acknowledgments;
 
     /**
      * @param stats
      *            the SQL behind the numbers
      * @param props
      *            foodseer.ops.* settings
+     * @param orders
+     *            orders, for the board
+     * @param acknowledgments
+     *            allergy hand-off acknowledgments, for the board
      */
-    public OpsService ( final OpsStatsRepository stats, final OpsProperties props ) {
+    public OpsService ( final OpsStatsRepository stats, final OpsProperties props, final OrderRepository orders,
+            final AllergyAcknowledgmentRepository acknowledgments ) {
         this.stats = stats;
         this.props = props;
+        this.orders = orders;
+        this.acknowledgments = acknowledgments;
+    }
+
+    /**
+     * @return every open order, oldest first
+     */
+    public OpsBoardDto board () {
+        return board( LocalDateTime.now() );
+    }
+
+    /**
+     * @param now
+     *            the current time, for ticket ages
+     * @return every open order, oldest first
+     */
+    @Transactional ( readOnly = true )
+    public OpsBoardDto board ( final LocalDateTime now ) {
+        final List<Order> open = new ArrayList<>( orders.findByStatusIn( OPEN ) );
+        open.sort( Comparator.comparing( ( final Order o ) -> o.getCreatedAt() == null ? now : o.getCreatedAt() )
+                .thenComparing( Order::getId ) );
+
+        // One query for every hand-off on the board, not one per ticket.
+        final Set<String> acked = new HashSet<>();
+        if ( !open.isEmpty() ) {
+            for ( final AllergyAcknowledgment a : acknowledgments
+                    .findByOrderIdIn( open.stream().map( Order::getId ).toList() ) ) {
+                acked.add( a.getOrder().getId() + ":" + a.getActorRole() );
+            }
+        }
+
+        final Map<String, Long> counts = new LinkedHashMap<>();
+        OPEN.forEach( s -> counts.put( s.label(), 0L ) );
+        final List<Ticket> tickets = new ArrayList<>();
+        for ( final Order o : open ) {
+            counts.merge( o.getStatus().label(), 1L, Long::sum );
+            final LocalDateTime placedAt = o.getCreatedAt() == null ? now : o.getCreatedAt();
+            final String restrictions = o.getAllergyRestrictions();
+            final boolean allergy = restrictions != null && !restrictions.isBlank();
+            tickets.add( new Ticket( o.getId(), o.getStatus().label(), placedAt,
+                    Math.max( 0, Duration.between( placedAt, now ).getSeconds() ), items( o ),
+                    o.getDriver() == null ? null : o.getDriver().getUsername(), allergy,
+                    allergy ? restrictions.trim() : null, acked.contains( o.getId() + ":STAFF" ),
+                    acked.contains( o.getId() + ":DRIVER" ) ) );
+        }
+        return new OpsBoardDto( now, counts, tickets );
+    }
+
+    /** Groups an order's lines (one per unit) into dishes with quantities, in order. */
+    private static List<Item> items ( final Order order ) {
+        final Map<String, Integer> byName = new LinkedHashMap<>();
+        if ( order.getLines() != null && !order.getLines().isEmpty() ) {
+            for ( final OrderLine line : order.getLines() ) {
+                byName.merge( line.getFoodName(), 1, Integer::sum );
+            }
+        }
+        else if ( order.getFoods() != null ) {
+            // Orders from before line snapshots existed.
+            order.getFoods().forEach( f -> byName.merge( f.getFoodName(), 1, Integer::sum ) );
+        }
+        final List<Item> items = new ArrayList<>();
+        byName.forEach( ( name, qty ) -> items.add( new Item( name, qty ) ) );
+        return items;
     }
 
     /**

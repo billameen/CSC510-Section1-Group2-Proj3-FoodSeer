@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import FoodSeer.dto.OpsBoardDto;
 import FoodSeer.dto.OpsSummaryDto;
 import FoodSeer.ops.OpsService;
 import FoodSeer.ops.OpsWindow;
@@ -17,6 +18,8 @@ import FoodSeer.ops.OpsWindow;
  * <ul>
  * <li>GET /api/ops/summary?window=today|24h|7d: KPIs, stage times, charts,
  * low stock and open incidents.</li>
+ * <li>GET /api/ops/board: every open order, oldest first, for the ticket
+ * board.</li>
  * </ul>
  */
 @CrossOrigin ( "*" )
@@ -43,5 +46,14 @@ public class OpsController {
     @GetMapping ( "/summary" )
     public OpsSummaryDto summary ( @RequestParam ( defaultValue = "today" ) final String window ) {
         return opsService.summary( OpsWindow.parse( window ) );
+    }
+
+    /**
+     * @return the open orders
+     */
+    @PreAuthorize ( "hasAnyRole('STAFF', 'ADMIN')" )
+    @GetMapping ( "/board" )
+    public OpsBoardDto board () {
+        return opsService.board();
     }
 }
