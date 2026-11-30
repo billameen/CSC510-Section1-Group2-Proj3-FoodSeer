@@ -3020,3 +3020,494 @@ code {
   font-size: 13px;
   color: #6c757d;
 }
+
+/* ===================== Kitchen Command Center (M8) ===================== */
+/* Light by default; kiosk mode (.kiosk) switches to the dark surfaces and
+   larger type for a wall screen read from across the room. Status colors
+   (good / warning / critical) always come with an icon and a label. */
+
+.report-banner {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border-left: 4px solid #257de0;
+  background: #eef5fd;
+  color: #191919;
+  border-radius: 4px;
+}
+
+.command-center {
+  --cc-page: #f9f9f9;
+  --cc-surface: #ffffff;
+  --cc-border: #e3e3e3;
+  --cc-text: #191919;
+  --cc-muted: #666666;
+  --cc-accent: #257de0;
+  --cc-good: #0aac23;
+  --cc-warning: #fbb315;
+  --cc-critical: #dc3c3d;
+  --cc-scale: 1;
+  min-height: calc(100vh - 60px);
+  padding: 16px 24px 24px;
+  box-sizing: border-box;
+  background: var(--cc-page);
+  color: var(--cc-text);
+  font-size: calc(16px * var(--cc-scale));
+}
+
+.command-center.kiosk {
+  --cc-page: #0b0b0b;
+  --cc-surface: #191919;
+  --cc-border: #2c2c2c;
+  --cc-text: #efefef;
+  --cc-muted: #9c9c9c;
+  --cc-accent: #338ced;
+  --cc-scale: 1.1;
+  min-height: 100vh;
+  color-scheme: dark;
+}
+
+body.cc-page .App {
+  padding: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+body.cc-kiosk .main-navigation {
+  display: none;
+}
+
+body.cc-kiosk,
+body.cc-kiosk .app-content {
+  background: #0b0b0b;
+}
+
+.cc-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cc-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.cc-header h1 {
+  margin: 0;
+  font-size: calc(30px * var(--cc-scale));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cc-controls button,
+.cc-windows button {
+  padding: 8px 14px;
+  font-size: 15px;
+  border: 1px solid var(--cc-border);
+  border-radius: 6px;
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  cursor: pointer;
+}
+
+.cc-windows {
+  display: inline-flex;
+}
+
+.cc-windows button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+
+.cc-windows button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.cc-windows button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.cc-windows button.active {
+  background: var(--cc-accent);
+  border-color: var(--cc-accent);
+  color: #ffffff;
+}
+
+.cc-error {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--cc-critical);
+  background: var(--cc-surface);
+}
+
+.cc-loading,
+.cc-empty {
+  color: var(--cc-muted);
+}
+
+/* KPI tiles: numbers are 48 px (60 px in kiosk), readable across a room. */
+.cc-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.cc-kpi {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  padding: 10px 16px 6px;
+  min-width: 0;
+}
+
+.cc-kpi-label {
+  font-size: calc(15px * var(--cc-scale));
+  color: var(--cc-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cc-kpi-value {
+  font-size: calc(48px * var(--cc-scale));
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-kpi-sub {
+  font-size: calc(14px * var(--cc-scale));
+  color: var(--cc-muted);
+}
+
+.cc-spark {
+  height: 32px;
+  margin-top: 6px;
+}
+
+.cc-count {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--cc-border);
+  color: var(--cc-text);
+  font-size: 0.75em;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Board + side panels */
+.cc-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.cc-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cc-column {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cc-column-title {
+  margin: 0 0 8px;
+  font-size: calc(20px * var(--cc-scale));
+}
+
+.cc-ticket-list,
+.cc-ticket-items,
+.cc-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cc-ticket {
+  position: relative;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  background: var(--cc-page);
+  border: 1px solid var(--cc-border);
+  border-left: 8px solid var(--cc-good);
+  border-radius: 6px;
+  animation: cc-slide-in 400ms ease-out;
+}
+
+.cc-ticket.level-amber {
+  border-left-color: var(--cc-warning);
+}
+
+.cc-ticket.level-red {
+  border-left-color: var(--cc-critical);
+}
+
+.cc-ticket.level-amber .cc-ticket-age {
+  color: var(--cc-text);
+  background: var(--cc-warning);
+}
+
+.cc-ticket.level-red .cc-ticket-age {
+  color: #ffffff;
+  background: var(--cc-critical);
+}
+
+.cc-ticket.leaving {
+  animation: cc-slide-out 600ms ease-in forwards;
+}
+
+.cc-ticket-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: calc(17px * var(--cc-scale));
+  font-weight: 700;
+}
+
+.cc-ticket-age {
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-ticket-items {
+  margin: 3px 0;
+  font-size: calc(16px * var(--cc-scale));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-ticket-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: calc(14px * var(--cc-scale));
+  color: var(--cc-muted);
+}
+
+.cc-allergy {
+  color: var(--cc-text);
+  font-weight: 600;
+}
+
+.cc-handoff {
+  font-weight: 400;
+  color: var(--cc-muted);
+}
+
+.cc-ticket-banner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 172, 35, 0.85);
+  color: #ffffff;
+  font-size: calc(20px * var(--cc-scale));
+  font-weight: 700;
+  border-radius: 6px;
+}
+
+.cc-ticket.leaving.cancelled .cc-ticket-banner {
+  background: rgba(102, 102, 102, 0.85);
+}
+
+.cc-more {
+  padding: 6px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--cc-muted);
+}
+
+.cc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cc-panel {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.cc-panel h2 {
+  margin: 0 0 10px;
+  font-size: calc(20px * var(--cc-scale));
+}
+
+.cc-stock-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  padding: 6px;
+  border-radius: 6px;
+}
+
+.cc-stock-item.flash {
+  animation: cc-flash 1s ease-in-out 3;
+}
+
+.cc-stock-name {
+  font-weight: 600;
+}
+
+.cc-stock-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-level {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--cc-border);
+  overflow: hidden;
+}
+
+.cc-level-fill {
+  display: block;
+  height: 100%;
+  background: var(--cc-warning);
+  border-radius: 5px;
+}
+
+.cc-level-fill.critical {
+  background: var(--cc-critical);
+}
+
+.cc-level-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--cc-surface);
+}
+
+.cc-incident {
+  animation: none;
+}
+
+.cc-incident.new {
+  animation: cc-drop-in 500ms ease-out;
+}
+
+.cc-incident button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: calc(15px * var(--cc-scale));
+  color: var(--cc-text);
+  background: var(--cc-page);
+  border: 1px solid var(--cc-border);
+  border-left: 6px solid var(--cc-critical);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Charts */
+.cc-charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cc-chart {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  min-width: 0;
+}
+
+.cc-chart h3 {
+  margin: 0 0 6px;
+  font-size: calc(18px * var(--cc-scale));
+}
+
+.cc-chart-body {
+  height: 170px;
+}
+
+@keyframes cc-slide-in {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes cc-slide-out {
+  0% { opacity: 1; transform: none; }
+  60% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(80px); }
+}
+
+@keyframes cc-drop-in {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes cc-flash {
+  0%, 100% { background: transparent; }
+  50% { background: rgba(251, 179, 21, 0.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-ticket,
+  .cc-ticket.leaving,
+  .cc-incident.new {
+    animation: none;
+  }
+  .cc-stock-item.flash {
+    animation: none;
+    outline: 3px solid var(--cc-warning);
+  }
+}
+
+@media (max-width: 1200px) {
+  .cc-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cc-main,
+  .cc-charts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .cc-kpis,
+  .cc-board {
+    grid-template-columns: 1fr;
+  }
+}

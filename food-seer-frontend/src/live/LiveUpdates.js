@@ -70,6 +70,24 @@ export const useLiveRefresh = (types, refresh, delayMs = 250) => {
   }, [key, subscribe, delayMs]);
 };
 
+// Calls handler with every event of the given types as it arrives, with no
+// debounce, for pages that need to know exactly what happened (the Command
+// Center moves a ticket, flashes a food). Include 'resync' or 'poll' in types
+// to hear about recovery and fallback polling too.
+export const useLiveEvents = (types, handler) => {
+  const { subscribe } = useContext(LiveContext);
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+  const key = types.join(',');
+
+  useEffect(() => {
+    const wanted = new Set(key.split(','));
+    return subscribe((event) => {
+      if (wanted.has(event.type)) handlerRef.current(event);
+    });
+  }, [key, subscribe]);
+};
+
 const LABELS = {
   live: { text: '● Live', className: 'live' },
   connecting: { text: '○ Connecting…', className: 'connecting' },

@@ -9,7 +9,7 @@
 //   it also starts polling, sending a 'poll' event every 30 s so pages refetch,
 //   until the stream comes back.
 
-export const LIVE_EVENT_TYPES = ['order.event', 'safety.notice', 'incident.reported'];
+export const LIVE_EVENT_TYPES = ['order.event', 'safety.notice', 'incident.reported', 'stock.low'];
 
 const MAX_REMEMBERED_IDS = 1000;
 

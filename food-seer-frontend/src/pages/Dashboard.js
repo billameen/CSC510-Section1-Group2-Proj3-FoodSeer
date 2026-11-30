@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getAllFoods, getCurrentUser, getUnfulfilledOrders, getFulfilledOrders } from '../services/api';
 import {
   Chart as ChartJS,
@@ -14,6 +15,16 @@ import {
 import { Bar, Pie, Line } from 'react-chartjs-2';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, PointElement, LineElement, Tooltip, Legend);
+
+// The old dashboards are static reports: they load once and never update.
+// The live kitchen view is the Command Center (M8, docs/command-center.md).
+const ReportBanner = () => (
+  <div className="report-banner">
+    This report loads once and does not update. For the live kitchen view (open orders, stage times, low stock,
+    incidents), open the <Link to="/command-center">🍳 Command Center</Link>.
+  </div>
+);
+
 
 const Dashboard = ({ type = 'inventory' }) => {
   const [foods, setFoods] = useState([]);
@@ -101,7 +112,8 @@ const Dashboard = ({ type = 'inventory' }) => {
 
     return (
       <div style={{ padding:16 }}>
-        <h2>📊 Inventory Dashboard</h2>
+        <h2>📊 Inventory report</h2>
+        <ReportBanner />
         <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns:'repeat(auto-fit, minmax(360px, 1fr))', gap:'40px' }}>
           <div className="chart-container"><h4>Stock Levels</h4><div style={{height:360}}><Bar data={stockData} options={commonOpts} /></div></div>
           <div className="chart-container"><h4>Top Rated Foods</h4><div style={{height:360}}><Bar data={topRatedData} options={commonOpts} /></div></div>
@@ -193,7 +205,8 @@ if (type === 'orders') {
 
   return (
     <div className="dashboard-page">
-      <h2 style={{ marginBottom: '24px' }}>📊 Orders Dashboard</h2>
+      <h2 style={{ marginBottom: '12px' }}>📊 Order report</h2>
+      <ReportBanner />
       <div className="dashboard-grid">
         <div className="chart-container">
           <h4>Active vs Delivered Orders</h4>

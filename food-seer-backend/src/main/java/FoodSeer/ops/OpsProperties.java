@@ -23,5 +23,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties ( "foodseer.ops" )
 public record OpsProperties ( @DefaultValue ( "45" ) int targetMinutes, @DefaultValue ( "10" ) int lowStockThreshold,
         @DefaultValue ( "10" ) int ticketAmberMinutes, @DefaultValue ( "20" ) int ticketRedMinutes,
-        @DefaultValue ( "8" ) int boardColumnCap ) {
+        @DefaultValue ( "5" ) int boardColumnCap ) {
 }
