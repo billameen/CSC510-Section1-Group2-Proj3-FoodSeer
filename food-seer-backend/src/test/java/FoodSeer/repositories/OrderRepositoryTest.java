@@ -59,6 +59,10 @@ class OrderRepositoryTest {
     @Autowired
     private MealLogRepository mealLogRepository;
 
+    /** Meal plans reference users too, so they go before users (Milestone 7). */
+    @Autowired
+    private FoodSeer.repositories.MealPlanRepository mealPlanRepository;
+
     /**
      * Sets up the test case by clearing tables and adding initial food/inventory data.
      */
@@ -67,6 +71,7 @@ class OrderRepositoryTest {
         orderRepository.deleteAll();
         // clear meal_logs before users, same reasoning as orders above: its FK blocks user deletion otherwise
         mealLogRepository.deleteAll();
+        mealPlanRepository.deleteAll();
         foodRepository.deleteAll();
         userRepository.deleteAll();
 
