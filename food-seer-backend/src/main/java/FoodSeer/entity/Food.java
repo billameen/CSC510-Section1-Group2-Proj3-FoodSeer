@@ -3,12 +3,14 @@ package FoodSeer.entity;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column; // Added this import
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 /**
@@ -74,6 +76,15 @@ public class Food {
 
     // Integer (not int) so "no value recorded" can be represented as null
     private Integer calories;
+
+    /**
+     * The meals this dish may be planned for (BREAKFAST, LUNCH, DINNER), so the
+     * weekly planner never puts a bagel at dinner. Empty means any meal.
+     */
+    @ElementCollection
+    @CollectionTable ( name = "food_meal_types", joinColumns = @JoinColumn ( name = "food_id" ) )
+    @Column ( name = "meal_type", length = 20 )
+    private List<String> mealTypes = new ArrayList<>();
 
     /**
      * Constructor for Hibernate
@@ -255,6 +266,23 @@ public class Food {
     // plain field setter, used by FoodMapper and the service layer
     public void setCalories(final Integer calories) {
         this.calories = calories;
+    }
+
+    /**
+     * @return the meals this dish may be planned for; empty means any meal
+     */
+    public List<String> getMealTypes () {
+        return mealTypes;
+    }
+
+    /**
+     * Sets the meals this dish may be planned for.
+     *
+     * @param mealTypes
+     *            BREAKFAST, LUNCH and/or DINNER; null or empty means any meal
+     */
+    public void setMealTypes ( final List<String> mealTypes ) {
+        this.mealTypes = mealTypes == null ? new ArrayList<>() : new ArrayList<>( mealTypes );
     }
 
     /**

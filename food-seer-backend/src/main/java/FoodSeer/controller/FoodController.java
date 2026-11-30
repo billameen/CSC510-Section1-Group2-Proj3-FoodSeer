@@ -173,6 +173,10 @@ public class FoodController {
             foodDto.getCalories()
         );
 
+        // Meal-type tags are optional in the request: absent means keep the current ones.
+        if (foodDto.getMealTypes() != null) {
+            return ResponseEntity.ok(foodService.setMealTypes(name, foodDto.getMealTypes()));
+        }
         return ResponseEntity.ok(updatedFood);
     }
 

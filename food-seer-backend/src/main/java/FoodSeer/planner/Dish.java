@@ -35,7 +35,8 @@ public record Dish(long id, String name, int calories, int price, double rating,
      */
     public static Dish of(final Food food) {
         return new Dish(food.getId(), food.getFoodName(), food.getCalories(), food.getPrice(),
-                food.getRating() == null ? 0.0 : food.getRating(), Set.of(),
+                food.getRating() == null ? 0.0 : food.getRating(),
+                food.getMealTypes() == null ? Set.of() : Set.copyOf(food.getMealTypes()),
                 food.getAllergies() == null ? List.of() : List.copyOf(food.getAllergies()));
     }
 

@@ -6,7 +6,7 @@ import java.util.List;
 
 import FoodSeer.entity.Food;
 
-/** The 31-dish menu DataInitializer seeds, with its real prices and calories. */
+/** The 31-dish menu DataInitializer seeds, with its real prices, calories and meal-type tags. */
 final class SeedMenu {
 
     /** name, stock, price, calories, then allergen tags. */
@@ -49,6 +49,7 @@ final class SeedMenu {
             final Food food = new Food((String) row[0], (Integer) row[1], (Integer) row[2], tags);
             food.setId((long) (i + 1));
             food.setCalories((Integer) row[3]);
+            food.setMealTypes(FoodSeer.constant.SeedMealTypes.forDish(food.getFoodName()));
             foods.add(food);
         }
         return foods;

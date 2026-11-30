@@ -98,6 +98,26 @@ class WeeklyPlannerTest {
     }
 
     @Test
+    void theSeedMenusTagsKeepBreakfastFoodsAtBreakfastAndMainsAtDinner() {
+        final List<Food> menu = SeedMenu.foods();
+        final PlanConstraints constraints = PlanConstraints.of(2000, null);
+
+        final WeeklyPlanner.Result result = plan(menu, null, constraints);
+
+        result.meals().forEach((slot, dishes) -> {
+            final List<String> names = SeedMenu.names(dishes);
+            if (!slot.mealType().equals("BREAKFAST")) {
+                assertFalse(names.contains("BAGEL") || names.contains("YOGURT"), slot + " " + names);
+            }
+            if (!slot.mealType().equals("DINNER")) {
+                assertFalse(names.contains("STEAK") || names.contains("RIBEYE") || names.contains("SALMON"),
+                        slot + " " + names);
+            }
+        });
+        result.report().days().forEach(d -> assertEquals(DayStatus.GREEN, d.status(), d.date() + " " + d.calories()));
+    }
+
+    @Test
     void sameInputsGiveTheSamePlan() {
         final List<Food> menu = SeedMenu.foods();
         final PlanConstraints constraints = PlanConstraints.of(2200, 400);

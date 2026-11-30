@@ -204,4 +204,26 @@ public class FoodDto {
     public void setCalories(Integer calories) {
         this.calories = calories;
     }
+
+    /**
+     * The meals this dish may be planned for. Null in a request means "leave
+     * the current tags alone"; an empty list means "any meal".
+     */
+    private List<String> mealTypes;
+
+    /**
+     * @return the meals this dish may be planned for, or null if not sent
+     */
+    public List<String> getMealTypes() {
+        return mealTypes;
+    }
+
+    /**
+     * @param mealTypes
+     *            BREAKFAST, LUNCH and/or DINNER; empty for any meal; null to
+     *            leave them alone
+     */
+    public void setMealTypes(final List<String> mealTypes) {
+        this.mealTypes = mealTypes;
+    }
 }
