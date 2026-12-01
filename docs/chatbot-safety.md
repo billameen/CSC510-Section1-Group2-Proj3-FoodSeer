@@ -141,9 +141,11 @@ removed. Each guard was broken on purpose, one at a time, and the eval rerun
   for those two profiles 288 of 1,836 unsafe suggestions reached the customer.
   Invented and out-of-stock dishes are still blocked for them. The fix belongs
   in the matcher, not the chat, and will flow through to both.
-* **Diets are not allergens.** "vegetarian" or "vegan" saved as a restriction
-  does not hide MEAT dishes, because the matcher only knows allergens. The
-  model is told the restriction, but nothing enforces it.
+* ~~**Diets are not allergens.**~~ Fixed in Milestone 1b (#19): the matcher
+  now expands a customer's "vegan" to milk, egg, meat, poultry, fish and
+  shellfish, and "vegetarian" to meat, poultry, fish and shellfish, so these
+  dishes are filtered like any allergen. The chat eval's profiles don't use
+  diets, so its numbers did not change (`docs/m0-runs/12-diet-expansion.md`).
 * **Budget is advice, not a rule.** The customer's budget is in the prompt;
   dishes over it are not removed.
 * **The reply-text check is by dish name.** A reply that describes an unsafe

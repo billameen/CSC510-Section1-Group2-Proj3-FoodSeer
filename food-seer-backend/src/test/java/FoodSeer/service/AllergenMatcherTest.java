@@ -347,4 +347,59 @@ public class AllergenMatcherTest {
         assertTrue(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("FREE RANGE EGGS"), "egg"),
                 "'Free range eggs' are eggs. Treating FREE as negation here would hide a real allergen.");
     }
+
+    // Diets (VEGAN, VEGETARIAN), expanded only on the customer's side
+
+    @Test
+    public void testVeganRulesOutEveryAnimalProduct() {
+        for (final String tag : Arrays.asList("MILK", "DAIRY", "LACTOSE", "EGGS", "MEAT", "BEEF", "PORK", "POULTRY",
+                "CHICKEN", "FISH", "SALMON", "SHELLFISH", "SHRIMP", "LOBSTER")) {
+            assertTrue(AllergenMatcher.restrictionsAffectedBy("VEGAN", tag), "vegan should rule out " + tag);
+        }
+    }
+
+    @Test
+    public void testVeganDoesNotRuleOutPlants() {
+        for (final String tag : Arrays.asList("PEANUTS", "TREE-NUTS", "SOY", "WHEAT", "GLUTEN", "SESAME", "CORN",
+                "MUSTARD", "CAFFEINE")) {
+            assertFalse(AllergenMatcher.restrictionsAffectedBy("VEGAN", tag), "vegan should allow " + tag);
+        }
+    }
+
+    @Test
+    public void testVegetarianRulesOutMeatAndSeafoodOnly() {
+        for (final String tag : Arrays.asList("MEAT", "BEEF", "PORK", "POULTRY", "TURKEY", "FISH", "TUNA",
+                "SHELLFISH", "CRAB")) {
+            assertTrue(AllergenMatcher.restrictionsAffectedBy("VEGETARIAN", tag), "vegetarian should rule out " + tag);
+        }
+        for (final String tag : Arrays.asList("MILK", "DAIRY", "EGGS", "PEANUTS")) {
+            assertFalse(AllergenMatcher.restrictionsAffectedBy("VEGETARIAN", tag), "vegetarian should allow " + tag);
+        }
+    }
+
+    @Test
+    public void testDietsAreRecognizedInFreeText() {
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("vegan", "MILK"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("Vegans", "EGGS"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("strict vegan", "MILK"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("vegetarian diet", "BEEF"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("peanuts, vegan", "MILK"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("peanuts, vegan", "PEANUTS"));
+    }
+
+    @Test
+    public void testADietIsNotSomethingADishContains() {
+        // A dish tagged VEGAN is safe for a vegan, and for someone who avoids milk.
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("VEGAN", "VEGAN"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("MILK", "VEGAN"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("MEAT", "VEGETARIAN"));
+        // And a food tagged VEGAN does not declare milk in a trace-back.
+        assertFalse(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("VEGAN"), "milk"));
+    }
+
+    @Test
+    public void testOtherRestrictionsAreUnchangedByDiets() {
+        assertEquals(AllergenMatcher.atomsOf("PEANUT"), AllergenMatcher.restrictionAtomsOf("PEANUT"));
+        assertEquals(AllergenMatcher.atomsOf("SOY SAUCE"), AllergenMatcher.restrictionAtomsOf("SOY SAUCE"));
+    }
 }
