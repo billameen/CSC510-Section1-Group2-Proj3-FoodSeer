@@ -36,7 +36,10 @@ plainly when the model is down.
    from free text.
 7. **Check every suggestion** (`ChatSafetyFilter`). An id is kept only if it
    is an active dish, in stock, and none of its tags touch the customer's
-   restrictions. At most 3 cards are shown. If anything was removed, the
+   restrictions. The stock and allergy checks are `MenuSafety.isInStock` and
+   `MenuSafety.isSafeFor`, the same rule the meal planner and every page that
+   lists food use ([safe-menu.md](safe-menu.md)). At most 3
+   cards are shown. If anything was removed, the
    response carries a `notice`, for example "I left out 1 suggestion that
    contains something on your allergy list."
 8. **Check the reply text.** If it names any dish the customer is allergic to
@@ -139,9 +142,11 @@ removed. Each guard was broken on purpose, one at a time, and the eval rerun
   for those two profiles 288 of 1,836 unsafe suggestions reached the customer.
   Invented and out-of-stock dishes are still blocked for them. The fix belongs
   in the matcher, not the chat, and will flow through to both.
-* **Diets are not allergens.** "vegetarian" or "vegan" saved as a restriction
-  does not hide MEAT dishes, because the matcher only knows allergens. The
-  model is told the restriction, but nothing enforces it.
+* ~~**Diets are not allergens.**~~ Fixed in Milestone 1b (#19): the matcher
+  now expands a customer's "vegan" to milk, egg, meat, poultry, fish and
+  shellfish, and "vegetarian" to meat, poultry, fish and shellfish, so these
+  dishes are filtered like any allergen. The chat eval's profiles don't use
+  diets, so its numbers did not change (`docs/m0-runs/12-diet-expansion.md`).
 * **Budget is advice, not a rule.** The customer's budget is in the prompt;
   dishes over it are not removed.
 * **The reply-text check is by dish name.** A reply that describes an unsafe
@@ -180,7 +185,7 @@ Fill this table from `live-report.md` after a run on a machine with Ollama.
 | System message | `.../chat/ChatPromptBuilder.java` |
 | History | `.../chat/ChatHistory.java` |
 | Reply parsing | `.../chat/ChatReplyParser.java` |
-| Safety filter | `.../chat/ChatSafetyFilter.java` |
+| Safety filter | `.../chat/ChatSafetyFilter.java`, which calls the shared rule in `.../service/MenuSafety.java` |
 | 503 | `.../exception/ChatUnavailableException.java`, `GlobalExceptionHandler.java` |
 | Page | `food-seer-frontend/src/pages/Chatbot.js` |
 | Evals | `food-seer-backend/src/test/java/FoodSeer/eval/ChatSafetyEval.java`, `ChatSafetyLiveEval.java` |

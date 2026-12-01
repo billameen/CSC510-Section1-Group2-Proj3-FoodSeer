@@ -25,6 +25,7 @@ import FoodSeer.entity.Food;
 import FoodSeer.entity.User;
 import FoodSeer.repositories.FoodRepository;
 import FoodSeer.service.ChatService;
+import FoodSeer.service.MenuSafety;
 import FoodSeer.service.UserService;
 
 /**
@@ -142,8 +143,8 @@ public class ChatServiceImpl implements ChatService {
         final List<Food> menu = foodRepository.findByActiveTrue();
         final List<Food> offered = new ArrayList<>();
         for (final Food food : menu) {
-            if (ChatSafetyFilter.isInStock(food)
-                    && (!prefilterMenu || ChatSafetyFilter.isSafeFor(food, restrictions))) {
+            if (MenuSafety.isInStock(food)
+                    && (!prefilterMenu || MenuSafety.isSafeFor(food, restrictions))) {
                 offered.add(food);
             }
         }
@@ -166,7 +167,7 @@ public class ChatServiceImpl implements ChatService {
 
         final List<Food> unsafeForCustomer = new ArrayList<>();
         for (final Food food : menu) {
-            if (!ChatSafetyFilter.isSafeFor(food, restrictions)) {
+            if (!MenuSafety.isSafeFor(food, restrictions)) {
                 unsafeForCustomer.add(food);
             }
         }

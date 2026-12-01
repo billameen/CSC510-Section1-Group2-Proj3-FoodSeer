@@ -18,6 +18,24 @@ FoodSeer connects restaurant entrees with recipes based on ingredients selected 
 7. **Review preparation details.** Customers can review preparation time and cooking instructions before making a decision.
 8. **Select or skip.** Customers can select a suggested recipe or skip it and continue with the ordering experience.
 
+## Allergies
+
+Recipes that touch the customer's saved allergies or diet are never suggested. The browser does not decide this: the first time the cart holds an entree with pairings, the page sends every recipe's allergen tags to `POST /api/foods/safe/check` in one call, and the server answers with the ids of the recipes this customer must not see. The server uses `MenuSafety`, the same rule as the menu, the safe menu and the AI assistant, so plurals, groups and diets count ("lactose intolerant" hides a MILK recipe, "gluten" hides a WHEAT one, "vegan" hides EGGS and MILK recipes).
+
+Until the server answers, and if the check fails, no recipe is shown, so a recipe is never suggested unchecked.
+
+Example request and response:
+
+```json
+{ "1": ["EGGS", "MUSTARD"], "2": ["MILK", "DAIRY", "LACTOSE"], "3": [] }
+```
+
+```json
+{ "unsafe": ["2"] }
+```
+
+The endpoint is for customers only, checks at most 100 items per call, and uses only the caller's own saved restrictions. Recipes stay in the frontend (`pantryRecipes.js`); only their tags are sent.
+
 ## Try it
 
 1. Start FoodSeer and log in as a customer.
@@ -33,9 +51,11 @@ FoodSeer connects restaurant entrees with recipes based on ingredients selected 
 | Piece | File |
 | :- | :- |
 | Pantry-pairing interface and recipe selection | `food-seer-frontend/src/components/PantryPairing.js` |
-| Ingredient matching, match percentages, missing ingredients, allergen filtering, and recipe ranking | `food-seer-frontend/src/data/pantryMatcher.js` |
+| Ingredient matching, match percentages, missing ingredients, and recipe ranking; leaves out the ids the server marked unsafe | `food-seer-frontend/src/data/pantryMatcher.js` |
+| Asks the server which recipes are unsafe (`checkRecipeSafety`) | `food-seer-frontend/src/services/api.js` |
+| The allergy check for recipe tags | `food-seer-backend/src/main/java/FoodSeer/service/impl/SafeMenuServiceImpl.java` (`checkTags`), `FoodController.java` (`POST /api/foods/safe/check`) |
 | Pantry-pairing recipe definitions | `food-seer-frontend/src/data/pantryRecipes.js` |
-| Unit tests for recipe matching and filtering | `food-seer-frontend/src/data/pantryMatcher.test.js` |
+| Unit tests for recipe matching and filtering | `food-seer-frontend/src/data/pantryMatcher.test.js`, `food-seer-frontend/src/components/PantryPairing.test.js` |
 | Integration with the order-creation page | `food-seer-frontend/src/pages/CreateOrder.js` |
 
 ## Tests
@@ -45,8 +65,10 @@ The pantry-matching test suite covers:
 - The number of available recipes.
 - Recipe ranking based on pantry ingredient matches.
 - Identification of missing ingredients.
-- Filtering recipes based on restricted allergens.
+- Leaving out the recipes the server marked unsafe, and doing no allergy matching of its own.
+- `PantryPairing.test.js`: every recipe is sent to the server once, unsafe ones are hidden, and nothing is shown while the check is pending or after it fails.
+- Backend: `SafeMenuServiceImplTest` (`checkTags*`) and `FoodControllerTest` (`testSafetyCheck_*`) check the matching, the 400 for an empty request, and the 401.
 - Handling of unsupported restaurant entrees.
 
-The test file is `food-seer-frontend/src/data/pantryMatcher.test.js`.
+The frontend tests run with `npm test` in `food-seer-frontend`.
 

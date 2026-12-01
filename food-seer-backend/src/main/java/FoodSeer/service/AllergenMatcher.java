@@ -27,6 +27,14 @@ import java.util.Set;
  * customer who only avoids tree nuts.</li>
  * <li>"fish" and "shellfish" never match each other, even though one word
  * contains the other.</li>
+ * <li>A customer's "vegan" covers milk, egg, meat, poultry, fish and
+ * shellfish, "vegetarian" covers meat, poultry, fish and shellfish, and
+ * "celiac" (or "coeliac") covers gluten. Diets and conditions are expanded
+ * only on the customer's side: they say what a person avoids, never what a
+ * dish contains, so a dish tagged "VEGAN" or "CELIAC-FRIENDLY" is not hidden
+ * from a vegan, a celiac, or someone who avoids milk or gluten.</li>
+ * <li>"seafood" covers every fish and shellfish, on a customer and on a
+ * dish.</li>
  * </ul>
  * When a term is not in the tables below, it matches only itself after
  * normalization. The tables lean toward matching too much, because a missed
@@ -45,6 +53,13 @@ public final class AllergenMatcher {
 
     /** For group terms, every specific substance the group covers. */
     private static final Map<String, Set<String>> GROUPS = new HashMap<>();
+
+    /**
+     * For diets and conditions a customer may list, every substance they rule
+     * out. Used only for the customer's restrictions, never for food tags or
+     * incidents.
+     */
+    private static final Map<String, Set<String>> DIETS = new HashMap<>();
 
     /** Words that start a food tag saying the food does NOT contain something. */
     private static final Set<String> NEGATING_PREFIX = Set.of("NO", "NON", "WITHOUT");
@@ -93,9 +108,17 @@ public final class AllergenMatcher {
         addGroup("SHELLFISH", "CRUSTACEAN", "MOLLUSK");
         addGroup("FISH", "SALMON", "TUNA", "COD", "ANCHOVY", "TROUT", "TILAPIA", "HALIBUT", "HADDOCK", "SARDINE",
                 "MACKEREL", "BASS", "SNAPPER");
+        addGroup("SEAFOOD", "FISH", "SHELLFISH");
         addGroup("GLUTEN", "WHEAT", "BARLEY", "RYE");
         addGroup("POULTRY", "CHICKEN", "TURKEY", "DUCK");
         addGroup("MEAT", "BEEF", "PORK", "LAMB", "POULTRY");
+
+        // Diets, listed so that a diet is defined after the diets it contains.
+        addDiet("VEGETARIAN", "MEAT", "POULTRY", "FISH", "SHELLFISH");
+        addDiet("VEGAN", "VEGETARIAN", "MILK", "EGG");
+        // Conditions work like diets: they describe the customer, not a dish.
+        addDiet("CELIAC", "GLUTEN");
+        addDiet("COELIAC", "GLUTEN");
     }
 
     /** Utility class, not meant to be created. */
@@ -124,6 +147,29 @@ public final class AllergenMatcher {
             }
         }
         GROUPS.put(head, atoms);
+    }
+
+    /**
+     * Registers a diet and what it rules out.
+     *
+     * @param diet
+     *            the diet, for example "VEGAN"
+     * @param excluded
+     *            what the diet rules out; a diet registered earlier or a group
+     *            is replaced by everything it covers. The diet's own name is
+     *            not included, so it never matches a food tag of the same name.
+     */
+    private static void addDiet(final String diet, final String... excluded) {
+        final Set<String> atoms = new LinkedHashSet<>();
+        for (final String term : excluded) {
+            final Set<String> covered = DIETS.containsKey(term) ? DIETS.get(term) : GROUPS.get(term);
+            if (covered != null) {
+                atoms.addAll(covered);
+            } else {
+                atoms.add(term);
+            }
+        }
+        DIETS.put(diet, Collections.unmodifiableSet(atoms));
     }
 
     /**
@@ -263,14 +309,46 @@ public final class AllergenMatcher {
     }
 
     /**
+     * Expands one of a customer's restrictions. This is {@link #atomsOf}, plus
+     * the substances of any diet it names, alone ("VEGAN") or as one of its
+     * words ("strict vegan", "vegetarian diet").
+     *
+     * @param normalizedRestriction
+     *            a term already passed through {@link #normalizeTerm(String)}
+     * @return the substances the customer avoids
+     */
+    static Set<String> restrictionAtomsOf(final String normalizedRestriction) {
+        final Set<String> diet = DIETS.get(normalizedRestriction);
+        if (diet != null) {
+            return diet;
+        }
+        final Set<String> atoms = atomsOf(normalizedRestriction);
+        if (!normalizedRestriction.contains(" ")) {
+            return atoms;
+        }
+        Set<String> withDiets = null;
+        for (final String word : normalizedRestriction.split(" ")) {
+            final Set<String> wordDiet = DIETS.get(word);
+            if (wordDiet != null) {
+                if (withDiets == null) {
+                    withDiets = new LinkedHashSet<>(atoms);
+                }
+                withDiets.addAll(wordDiet);
+            }
+        }
+        return withDiets != null ? withDiets : atoms;
+    }
+
+    /**
      * Checks whether any of a customer's saved restrictions is touched by an
      * incident allergen.
      *
      * @param restrictionsText
-     *            the customer's saved restrictions, such as "PEANUTS, GLUTEN";
-     *            may be null or blank
+     *            the customer's saved restrictions, such as "PEANUTS, GLUTEN"
+     *            or "PEANUTS, VEGAN"; may be null or blank
      * @param incidentAllergen
-     *            the allergen named in the incident
+     *            the allergen named in the incident, or one allergen tag on a
+     *            dish
      * @return true if at least one restriction overlaps the allergen; false if
      *         either side is empty
      */
@@ -281,7 +359,7 @@ public final class AllergenMatcher {
         }
         final Set<String> incidentAtoms = atomsOf(incidentTerm);
         for (final String restriction : parseTerms(restrictionsText)) {
-            if (!Collections.disjoint(atomsOf(restriction), incidentAtoms)) {
+            if (!Collections.disjoint(restrictionAtomsOf(restriction), incidentAtoms)) {
                 return true;
             }
         }

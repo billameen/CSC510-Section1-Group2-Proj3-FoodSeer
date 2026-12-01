@@ -1,7 +1,6 @@
 package FoodSeer.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,12 +101,6 @@ class ChatSafetyFilterTest {
     }
 
     @Test
-    void fishDoesNotBlockShellfishAndShellfishDoesNotBlockFish() {
-        assertTrue(ChatSafetyFilter.isSafeFor(LOBSTER, "fish"));
-        assertTrue(ChatSafetyFilter.isSafeFor(food(10, "TUNA", 5, "FISH"), "shellfish"));
-    }
-
-    @Test
     void severalRestrictionsAreAllChecked() {
         final Result result = ChatSafetyFilter.filter(List.of(2L, 3L, 4L, 6L), MENU, "shellfish, no dairy products");
 
@@ -119,14 +112,6 @@ class ChatSafetyFilterTest {
     void noRestrictionsMeansEveryInStockDishIsSafe() {
         assertEquals(List.of(2L, 3L), ids(ChatSafetyFilter.filter(List.of(2L, 3L), MENU, null).safeFoods()));
         assertEquals(List.of(2L, 3L), ids(ChatSafetyFilter.filter(List.of(2L, 3L), MENU, "  ").safeFoods()));
-    }
-
-    @Test
-    void aDishWithNoTagsIsSafe() {
-        final Food untagged = food(11, "MYSTERY", 5);
-        untagged.setAllergies(null);
-
-        assertTrue(ChatSafetyFilter.isSafeFor(untagged, "PEANUTS"));
     }
 
     @Test
@@ -167,12 +152,5 @@ class ChatSafetyFilterTest {
         assertEquals("I left out 2 suggestions that contain something on your allergy list. "
                 + "I left out 2 suggestions that aren't available on the menu right now.",
                 ChatSafetyFilter.noticeFor(result));
-    }
-
-    @Test
-    void inStockMeansActiveWithAtLeastOneLeft() {
-        assertTrue(ChatSafetyFilter.isInStock(SALAD));
-        assertFalse(ChatSafetyFilter.isInStock(SALMON));
-        assertFalse(ChatSafetyFilter.isInStock(null));
     }
 }

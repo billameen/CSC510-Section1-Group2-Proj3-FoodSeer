@@ -1,6 +1,7 @@
 package FoodSeer.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -20,9 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
 import FoodSeer.dto.FoodDto;
 // response shape for the new withinCalorieBudget endpoint below
 import FoodSeer.dto.FoodRecommendationDto;
+import FoodSeer.dto.SafeMenuDto;
+import FoodSeer.dto.SafetyCheckDto;
 // supplies the budget-aware recommendation logic
 import FoodSeer.service.CalorieBudgetService;
 import FoodSeer.service.FoodService;
+import FoodSeer.service.SafeMenuService;
 // used to resolve the currently authenticated user for the new endpoint below
 import FoodSeer.service.UserService;
 
@@ -47,6 +51,10 @@ public class FoodController {
     // resolves the authenticated caller for getFoodsWithinCalorieBudget below
     @Autowired
     private UserService userService;
+
+    /** Filters the menu for the calling customer (GET /api/foods/safe). */
+    @Autowired
+    private SafeMenuService safeMenuService;
 
     /**
      * Gets the food based on the ID parameter
@@ -116,6 +124,45 @@ public class FoodController {
         }
         // delegate the actual filtering logic to CalorieBudgetService
         return ResponseEntity.ok( calorieBudgetService.getRecommendedFoodsFor( currentUser ) );
+    }
+
+    /**
+     * Returns the dishes the calling customer may be shown: their saved
+     * allergies (matched by AllergenMatcher, so plurals, groups and diets
+     * count), their budget tier and stock, all applied on the server with the
+     * same rule the AI assistant and the meal planner use. Says how many dishes
+     * were hidden for each reason.
+     *
+     * @return the customer's safe menu
+     */
+    @PreAuthorize ( "hasRole('CUSTOMER')" )
+    @GetMapping ( "/safe" )
+    public ResponseEntity<SafeMenuDto> getSafeFoods () {
+        final var currentUser = userService.getCurrentUser();
+        if ( currentUser == null ) {
+            return ResponseEntity.status( HttpStatus.UNAUTHORIZED ).build();
+        }
+        return ResponseEntity.ok( safeMenuService.getSafeMenuFor( currentUser ) );
+    }
+
+    /**
+     * Checks items that are not on the menu, such as the pantry pairing
+     * recipes, against the calling customer's saved restrictions, with the
+     * same rule as the safe menu. The body maps an id the client chooses to
+     * that item's allergen tags, e.g. {"2": ["MILK", "DAIRY"]}.
+     *
+     * @param tagsByKey
+     *            each item's allergen tags, by id (at most 100 items)
+     * @return the ids of the items the customer must not be offered
+     */
+    @PreAuthorize ( "hasRole('CUSTOMER')" )
+    @PostMapping ( "/safe/check" )
+    public ResponseEntity<SafetyCheckDto> checkSafety ( @RequestBody final Map<String, List<String>> tagsByKey ) {
+        final var currentUser = userService.getCurrentUser();
+        if ( currentUser == null ) {
+            return ResponseEntity.status( HttpStatus.UNAUTHORIZED ).build();
+        }
+        return ResponseEntity.ok( safeMenuService.checkTags( currentUser, tagsByKey ) );
     }
 
     /**

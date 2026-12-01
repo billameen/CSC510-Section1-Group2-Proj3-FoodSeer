@@ -26,7 +26,7 @@ leaves a meal empty and says why rather than bending a rule.
 
 | Rule | Where it is enforced |
 | :- | :- |
-| No dish fails `AllergenMatcher` for the customer's saved restrictions | `WeeklyPlanner.eligibleDishes` (same check as the chatbot, `ChatSafetyFilter.isSafeFor`), again before every order, and again when a locked meal is kept |
+| No dish fails `AllergenMatcher` for the customer's saved restrictions | `WeeklyPlanner.eligibleDishes` (the shared rule the chatbot also uses, `MenuSafety.isSafeFor`), again before every order, and again when a locked meal is kept |
 | Only active, in-stock dishes with known calories | `WeeklyPlanner.eligibleDishes` |
 | A dish appears at most `maxRepeats` (1 or 2) times a week | `WeeklyPlanner.Week.allowed` |
 | Never the same dish in two meals in a row (dinner then next breakfast counts) | `WeeklyPlanner.Week.allowed`, and `moveProblems` for drags |

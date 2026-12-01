@@ -316,6 +316,7 @@ lists every endpoint and which roles may call it.
 | `POST /auth/register` | Create a customer or driver account |
 | `GET /api/users/me` | The signed-in user |
 | `PUT /api/users/me/preferences` | Save budget and dietary restrictions |
+| `GET /api/foods/safe` | The menu with the signed-in customer's allergies, budget and stock applied ([docs/safe-menu.md](docs/safe-menu.md)) |
 | `POST /api/chat` | Ask the AI assistant |
 
 **Login request and response:**
