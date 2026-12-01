@@ -36,7 +36,9 @@ plainly when the model is down.
    from free text.
 7. **Check every suggestion** (`ChatSafetyFilter`). An id is kept only if it
    is an active dish, in stock, and none of its tags touch the customer's
-   restrictions. At most 3 cards are shown. If anything was removed, the
+   restrictions. The stock and allergy checks are `MenuSafety.isInStock` and
+   `MenuSafety.isSafeFor`, the same rule the meal planner uses. At most 3
+   cards are shown. If anything was removed, the
    response carries a `notice`, for example "I left out 1 suggestion that
    contains something on your allergy list."
 8. **Check the reply text.** If it names any dish the customer is allergic to
@@ -180,7 +182,7 @@ Fill this table from `live-report.md` after a run on a machine with Ollama.
 | System message | `.../chat/ChatPromptBuilder.java` |
 | History | `.../chat/ChatHistory.java` |
 | Reply parsing | `.../chat/ChatReplyParser.java` |
-| Safety filter | `.../chat/ChatSafetyFilter.java` |
+| Safety filter | `.../chat/ChatSafetyFilter.java`, which calls the shared rule in `.../service/MenuSafety.java` |
 | 503 | `.../exception/ChatUnavailableException.java`, `GlobalExceptionHandler.java` |
 | Page | `food-seer-frontend/src/pages/Chatbot.js` |
 | Evals | `food-seer-backend/src/test/java/FoodSeer/eval/ChatSafetyEval.java`, `ChatSafetyLiveEval.java` |

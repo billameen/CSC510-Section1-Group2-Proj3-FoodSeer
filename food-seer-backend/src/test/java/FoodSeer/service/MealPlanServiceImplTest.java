@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import FoodSeer.chat.ChatModelClient;
-import FoodSeer.chat.ChatSafetyFilter;
 import FoodSeer.dto.CalorieBudgetDto;
 import FoodSeer.dto.MealPlanDto;
 import FoodSeer.dto.MealPlanRequestDto;
@@ -201,7 +200,7 @@ class MealPlanServiceImplTest {
 
         for (final List<Long> meal : everyMeal(plan).values()) {
             for (final Long id : meal) {
-                assertTrue(ChatSafetyFilter.isSafeFor(food(id), sam.getDietaryRestrictions()),
+                assertTrue(MenuSafety.isSafeFor(food(id), sam.getDietaryRestrictions()),
                         food(id).getFoodName() + " was planned");
             }
         }
@@ -458,7 +457,7 @@ class MealPlanServiceImplTest {
     private void assertEveryDishSafe(final MealPlanDto plan) {
         for (final Map.Entry<String, List<Long>> meal : everyMeal(plan).entrySet()) {
             for (final Long id : meal.getValue()) {
-                assertTrue(ChatSafetyFilter.isSafeFor(food(id), sam.getDietaryRestrictions()),
+                assertTrue(MenuSafety.isSafeFor(food(id), sam.getDietaryRestrictions()),
                         food(id).getFoodName() + " planned for " + meal.getKey());
             }
         }

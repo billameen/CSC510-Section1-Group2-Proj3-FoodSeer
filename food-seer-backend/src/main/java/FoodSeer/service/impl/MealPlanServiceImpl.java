@@ -24,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import FoodSeer.chat.ChatModelClient;
-import FoodSeer.chat.ChatSafetyFilter;
 import FoodSeer.constant.MealType;
 import FoodSeer.dto.CalorieBudgetDto;
 import FoodSeer.dto.MealPlanDto;
@@ -49,6 +48,7 @@ import FoodSeer.repositories.FoodRepository;
 import FoodSeer.repositories.MealPlanRepository;
 import FoodSeer.service.CalorieBudgetService;
 import FoodSeer.service.MealPlanService;
+import FoodSeer.service.MenuSafety;
 import FoodSeer.service.OrderService;
 import FoodSeer.service.UserService;
 
@@ -745,7 +745,7 @@ public class MealPlanServiceImpl implements MealPlanService {
             if (food == null) {
                 return PlanSummary.titleCase(e.getFoodName()) + " is no longer on the menu.";
             }
-            if (!ChatSafetyFilter.isSafeFor(food, restrictions)) {
+            if (!MenuSafety.isSafeFor(food, restrictions)) {
                 return PlanSummary.titleCase(e.getFoodName()) + " is not safe for your allergies.";
             }
             return null;
