@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 import FoodSeer.dto.FoodDto;
 // response shape for the new withinCalorieBudget endpoint below
 import FoodSeer.dto.FoodRecommendationDto;
+import FoodSeer.dto.SafeMenuDto;
 // supplies the budget-aware recommendation logic
 import FoodSeer.service.CalorieBudgetService;
 import FoodSeer.service.FoodService;
+import FoodSeer.service.SafeMenuService;
 // used to resolve the currently authenticated user for the new endpoint below
 import FoodSeer.service.UserService;
 
@@ -47,6 +49,10 @@ public class FoodController {
     // resolves the authenticated caller for getFoodsWithinCalorieBudget below
     @Autowired
     private UserService userService;
+
+    /** Filters the menu for the calling customer (GET /api/foods/safe). */
+    @Autowired
+    private SafeMenuService safeMenuService;
 
     /**
      * Gets the food based on the ID parameter
@@ -116,6 +122,25 @@ public class FoodController {
         }
         // delegate the actual filtering logic to CalorieBudgetService
         return ResponseEntity.ok( calorieBudgetService.getRecommendedFoodsFor( currentUser ) );
+    }
+
+    /**
+     * Returns the dishes the calling customer may be shown: their saved
+     * allergies (matched by AllergenMatcher, so plurals, groups and diets
+     * count), their budget tier and stock, all applied on the server with the
+     * same rule the AI assistant and the meal planner use. Says how many dishes
+     * were hidden for each reason.
+     *
+     * @return the customer's safe menu
+     */
+    @PreAuthorize ( "hasRole('CUSTOMER')" )
+    @GetMapping ( "/safe" )
+    public ResponseEntity<SafeMenuDto> getSafeFoods () {
+        final var currentUser = userService.getCurrentUser();
+        if ( currentUser == null ) {
+            return ResponseEntity.status( HttpStatus.UNAUTHORIZED ).build();
+        }
+        return ResponseEntity.ok( safeMenuService.getSafeMenuFor( currentUser ) );
     }
 
     /**

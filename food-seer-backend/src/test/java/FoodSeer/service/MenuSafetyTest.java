@@ -1,6 +1,8 @@
 package FoodSeer.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -11,7 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import FoodSeer.constant.BudgetTier;
 import FoodSeer.entity.Food;
+import FoodSeer.service.MenuSafety.HiddenReason;
 
 /**
  * The one rule for whether a dish may be offered. Its callers (the assistant's
@@ -91,5 +95,38 @@ class MenuSafetyTest {
         assertTrue(MenuSafety.tagsSafeFor(List.of("EGGS", "MUSTARD"), "MILK"));
         assertTrue(MenuSafety.tagsSafeFor(null, "MILK"));
         assertTrue(MenuSafety.tagsSafeFor(List.of(), "MILK"));
+    }
+
+    // whyHidden: the safe menu's reasons, one per dish
+
+    @Test
+    void aSafeInStockDishWithinBudgetIsShown() {
+        assertNull(MenuSafety.whyHidden(SALAD, "PEANUTS", BudgetTier.BUDGET));
+        assertNull(MenuSafety.whyHidden(SALAD, null, null));
+    }
+
+    @Test
+    void eachReasonIsReported() {
+        final Food pricey = new Food("RIBEYE", 5, 30, new ArrayList<>(List.of("MEAT", "BEEF")));
+
+        assertEquals(HiddenReason.ALLERGEN, MenuSafety.whyHidden(COOKIES, "peanuts", null));
+        assertEquals(HiddenReason.OUT_OF_STOCK, MenuSafety.whyHidden(food("SALMON", 0, "FISH"), "PEANUTS", null));
+        assertEquals(HiddenReason.OVER_BUDGET, MenuSafety.whyHidden(pricey, "PEANUTS", BudgetTier.MODERATE));
+    }
+
+    @Test
+    void anAllergenIsReportedBeforeStockAndBudget() {
+        final Food soldOutPricey = new Food("LOBSTER", 0, 35, new ArrayList<>(List.of("SHELLFISH")));
+
+        assertEquals(HiddenReason.ALLERGEN, MenuSafety.whyHidden(soldOutPricey, "shellfish", BudgetTier.BUDGET));
+        assertEquals(HiddenReason.OUT_OF_STOCK, MenuSafety.whyHidden(soldOutPricey, null, BudgetTier.BUDGET));
+    }
+
+    @Test
+    void premiumAndNoLimitShowEveryPrice() {
+        final Food lobster = new Food("LOBSTER", 5, 35, new ArrayList<>(List.of("SHELLFISH")));
+
+        assertNull(MenuSafety.whyHidden(lobster, null, BudgetTier.PREMIUM));
+        assertNull(MenuSafety.whyHidden(lobster, null, BudgetTier.NO_LIMIT));
     }
 }
