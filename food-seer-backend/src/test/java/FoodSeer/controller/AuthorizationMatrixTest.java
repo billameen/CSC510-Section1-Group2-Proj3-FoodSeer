@@ -194,6 +194,7 @@ class AuthorizationMatrixTest {
             row("GET", "/api/foods/1", null, "401 OK OK OK OK"),
             row("GET", "/api/foods/withinCalorieBudget", null, "401 OK 403 403 403"),
             row("GET", "/api/foods/safe", null, "401 OK 403 403 403"),
+            row("POST", "/api/foods/safe/check", "{\"1\":[\"MILK\"]}", "401 OK 403 403 403"),
             row("POST", "/api/foods", "{\"foodName\":\"NEW DISH\",\"amount\":5,\"price\":9,\"allergies\":[]}",
                 "401 403 403 OK OK"),
             row("POST", "/api/foods/updateFood", "{\"foodName\":\"PAD THAI\",\"amount\":5,\"price\":9,\"allergies\":[]}",

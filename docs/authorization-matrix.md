@@ -54,6 +54,7 @@ Two rules apply to every row:
 | GET | `/api/foods/{id}` | 401 | ✅ | ✅ | ✅ | ✅ | |
 | GET | `/api/foods/withinCalorieBudget` | 401 | ✅ | 403 | 403 | 403 | |
 | GET | `/api/foods/safe` | 401 | ✅ | 403 | 403 | 403 | The caller's own safe menu: their allergies, budget tier and stock applied on the server (Milestone 1b) |
+| POST | `/api/foods/safe/check` | 401 | ✅ | 403 | 403 | 403 | Which of the sent items (the pantry pairing recipes) touch the caller's own saved allergies (Milestone 1b) |
 | POST | `/api/foods` | 401 | 403 | 403 | ✅ | ✅ | |
 | POST | `/api/foods/updateFood` | 401 | 403 | 403 | ✅ | ✅ | |
 | DELETE | `/api/foods/{id}` | 401 | 403 | 403 | ✅ | ✅ | |

@@ -337,6 +337,34 @@ public class FoodControllerTest {
         assertEquals(18, recommendation.get("excludedForAllergens").asInt());
     }
 
+    /** The pantry recipes are checked with the caller's saved restrictions (#19). */
+    @Test
+    @WithMockUser(username = "pantry_customer", roles = "CUSTOMER")
+    void testSafetyCheck_returnsTheIdsThatTouchTheSavedRestrictions() throws Exception {
+        saveCustomer("pantry_customer", "lactose intolerant, gluten", null);
+
+        mvc.perform(post("/api/foods/safe/check").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"1\":[\"EGGS\",\"MUSTARD\"],\"2\":[\"MILK\",\"DAIRY\"],\"9\":[\"SOY\",\"WHEAT\"],"
+                        + "\"3\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unsafe", org.hamcrest.Matchers.contains("2", "9")));
+    }
+
+    @Test
+    @WithMockUser(username = "pantry_customer", roles = "CUSTOMER")
+    void testSafetyCheck_anEmptyRequestIsA400() throws Exception {
+        saveCustomer("pantry_customer", "MILK", null);
+
+        mvc.perform(post("/api/foods/safe/check").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testSafetyCheck_unauthenticated_returns401() throws Exception {
+        mvc.perform(post("/api/foods/safe/check").contentType(MediaType.APPLICATION_JSON).content("{\"1\":[]}"))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void testSafeMenu_unauthenticated_returns401() throws Exception {
         mvc.perform(get("/api/foods/safe")).andExpect(status().isUnauthorized());

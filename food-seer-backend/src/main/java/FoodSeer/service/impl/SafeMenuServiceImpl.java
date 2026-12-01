@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import FoodSeer.constant.BudgetTier;
 import FoodSeer.dto.FoodDto;
 import FoodSeer.dto.SafeMenuDto;
+import FoodSeer.dto.SafetyCheckDto;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.User;
 import FoodSeer.mapper.FoodMapper;
@@ -56,6 +57,21 @@ public class SafeMenuServiceImpl implements SafeMenuService {
         return new SafeMenuDto(shown, menu.size(), hidden.getOrDefault(HiddenReason.ALLERGEN, 0),
                 hidden.getOrDefault(HiddenReason.OUT_OF_STOCK, 0), hidden.getOrDefault(HiddenReason.OVER_BUDGET, 0),
                 tier == null ? null : tier.value(), blankToNull(restrictions));
+    }
+
+    @Override
+    public SafetyCheckDto checkTags(final User user, final Map<String, List<String>> tagsByKey) {
+        if (tagsByKey == null || tagsByKey.isEmpty()) {
+            throw new IllegalArgumentException("Send at least one item to check.");
+        }
+        if (tagsByKey.size() > MAX_ITEMS_PER_CHECK) {
+            throw new IllegalArgumentException("Check at most " + MAX_ITEMS_PER_CHECK + " items at a time.");
+        }
+        final String restrictions = user.getDietaryRestrictions();
+        final List<String> unsafe = tagsByKey.entrySet().stream()
+                .filter(item -> !MenuSafety.tagsSafeFor(item.getValue(), restrictions)).map(Map.Entry::getKey)
+                .sorted().toList();
+        return new SafetyCheckDto(unsafe);
     }
 
     private static String blankToNull(final String text) {

@@ -3,11 +3,14 @@ package FoodSeer.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -121,6 +124,46 @@ class SafeMenuServiceImplTest {
 
         assertEquals(31, dto.foods().size());
         assertNull(dto.costPreference());
+    }
+
+    // checkTags: items that are not on the menu, such as the pantry recipes
+
+    /** Three of the pantry pairing recipes, by their id in pantryRecipes.js, with their tags. */
+    private static final Map<String, List<String>> RECIPES = Map.of("1", List.of("EGGS", "MUSTARD"), "2",
+            List.of("MILK", "DAIRY", "LACTOSE"), "3", List.of(), "9", List.of("SOY", "WHEAT", "GLUTEN"));
+
+    @Test
+    void checkTagsUsesTheSameMatchingAsTheMenu() {
+        assertEquals(List.of("2"), service.checkTags(customer("lactose intolerant", null), RECIPES).unsafe());
+        assertEquals(List.of("9"), service.checkTags(customer("gluten", null), RECIPES).unsafe());
+        assertEquals(List.of("1"), service.checkTags(customer("egg whites", null), RECIPES).unsafe());
+    }
+
+    @Test
+    void checkTagsExpandsDietsAndListsTheIdsInOrder() {
+        assertEquals(List.of("1", "2"), service.checkTags(customer("peanuts, vegan", null), RECIPES).unsafe());
+    }
+
+    @Test
+    void checkTagsFindsNothingWithNoRestrictionsOrNoTags() {
+        assertEquals(List.of(), service.checkTags(customer(null, null), RECIPES).unsafe());
+        final Map<String, List<String>> untagged = new HashMap<>();
+        untagged.put("5", null);
+        assertEquals(List.of(), service.checkTags(customer("MILK", null), untagged).unsafe());
+    }
+
+    @Test
+    void checkTagsRejectsAnEmptyOrOversizedRequest() {
+        final User sam = customer("MILK", null);
+        final Map<String, List<String>> tooMany = new HashMap<>();
+        for (int i = 0; i <= SafeMenuService.MAX_ITEMS_PER_CHECK; i++) {
+            tooMany.put(String.valueOf(i), List.of("MILK"));
+        }
+
+        assertThrows(IllegalArgumentException.class, () -> service.checkTags(sam, Map.of()));
+        assertThrows(IllegalArgumentException.class, () -> service.checkTags(sam, null));
+        assertEquals("Check at most 100 items at a time.",
+                assertThrows(IllegalArgumentException.class, () -> service.checkTags(sam, tooMany)).getMessage());
     }
 
     @Test
