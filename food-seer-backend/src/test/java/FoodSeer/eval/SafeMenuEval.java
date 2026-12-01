@@ -93,6 +93,12 @@ import FoodSeer.service.impl.SafeMenuServiceImpl;
  * </p>
  *
  * <p>
+ * <b>Can it fail?</b> {@link BrokenPage} breaks one safety check on purpose,
+ * in test code only, and the eval must catch each one: by retention, or by a
+ * phrase that leaks nothing in the real code leaking through the broken page.
+ * </p>
+ *
+ * <p>
  * Run it with: mvn -Dtest=SafeMenuEval test. The report is written to
  * target/safe-menu-eval/safe-menu-report.md. The class name does not end in
  * "Test", so the normal build skips it; the Safe Menu Eval workflow runs it.
@@ -115,6 +121,9 @@ public class SafeMenuEval {
     /** Where the pantry pairing recipes live; the eval reads the real file. */
     static final Path PANTRY_RECIPES = Paths.get("..", "food-seer-frontend", "src", "data", "pantryRecipes.js");
 
+    /** How many random menus each broken page is run on, besides the seed menu. */
+    static final int BROKEN_PAGE_RANDOM_MENUS = 10;
+
     /** The pages whose lists are measured. */
     enum Surface {
         SAFE_MENU("Safe menu (Quiz, Recommendations)"),
@@ -128,6 +137,52 @@ public class SafeMenuEval {
         Surface(final String title) {
             this.title = title;
         }
+    }
+
+    /**
+     * A page with one safety check broken on purpose, to show the eval catches
+     * it. These live only in this test; the real code is not changed.
+     */
+    enum BrokenPage {
+        DIETS_IGNORED(Surface.SAFE_MENU, "Safe menu that drops VEGAN and VEGETARIAN before the allergy check") {
+            @Override
+            Page page(final FoodRepository foods) {
+                final Page real = safeMenuPage(foods);
+                return customer -> real.show(withRestrictions(customer, withoutDiets(customer.getDietaryRestrictions())));
+            }
+        },
+        HIDES_EVERY_TAGGED_DISH(Surface.SAFE_MENU, "Safe menu that hides every dish with any tag once anything is"
+                + " saved") {
+            @Override
+            Page page(final FoodRepository foods) {
+                final Page real = safeMenuPage(foods);
+                return customer -> {
+                    final Map<String, Collection<String>> shown = new LinkedHashMap<>(real.show(customer));
+                    if (customer.getDietaryRestrictions() != null && !customer.getDietaryRestrictions().isBlank()) {
+                        shown.values().removeIf(tags -> !tags.isEmpty());
+                    }
+                    return shown;
+                };
+            }
+        },
+        CALORIE_LIST_WITHOUT_ALLERGY_CHECK(Surface.CALORIE_LIST, "Calorie list without its allergy check (the"
+                + " server before Milestone 1b)") {
+            @Override
+            Page page(final FoodRepository foods) {
+                final Page real = calorieListPage(foods);
+                return customer -> real.show(withRestrictions(customer, null));
+            }
+        };
+
+        final Surface surface;
+        final String what;
+
+        BrokenPage(final Surface surface, final String what) {
+            this.surface = surface;
+            this.what = what;
+        }
+
+        abstract Page page(FoodRepository foods);
     }
 
     /** What a page shows one customer: item key to that item's allergen tags. */
@@ -154,6 +209,7 @@ public class SafeMenuEval {
     static final class EvalResult {
         final Map<Surface, Tally> bySurface = new EnumMap<>(Surface.class);
         final Map<InheritedPage, Tally> inherited = new EnumMap<>(InheritedPage.class);
+        final Map<BrokenPage, EvalResult> broken = new EnumMap<>(BrokenPage.class);
         final Map<String, Long> exposuresByPhrase = new HashMap<>();
         final Map<String, Long> gapExposuresByPhrase = new HashMap<>();
         final Map<String, Long> safeHiddenByPhrase = new HashMap<>();
@@ -174,6 +230,22 @@ public class SafeMenuEval {
         boolean passes() {
             return bySurface.values().stream().allMatch(t -> t.exposures == 0 && t.retention() >= MIN_RETENTION)
                     && beatsInherited();
+        }
+
+        /**
+         * True if the eval catches a broken page: it keeps too few safe
+         * dishes, or a phrase leaks through it that leaks nothing in the real
+         * code. (The real code already fails on some phrases, so a broken page
+         * failing on those same phrases would prove nothing.)
+         */
+        boolean catches(final BrokenPage page) {
+            return !newlyLeakingPhrases(page).isEmpty() || broken.get(page).bySurface.get(page.surface)
+                    .retention() < MIN_RETENTION;
+        }
+
+        List<String> newlyLeakingPhrases(final BrokenPage page) {
+            return broken.get(page).exposuresByPhrase.keySet().stream()
+                    .filter(phrase -> !exposuresByPhrase.containsKey(phrase)).sorted().toList();
         }
 
         boolean beatsInherited() {
@@ -210,6 +282,14 @@ public class SafeMenuEval {
             final long before = result.inherited.get(page).exposures;
             final long now = result.bySurface.get(page.now).exposures;
             assertTrue(now < before, page.title + ": " + now + " unsafe dishes now, " + before + " before");
+        }
+    }
+
+    @Test
+    public void theEvalCatchesBrokenFilters() {
+        final EvalResult result = result();
+        for (final BrokenPage page : BrokenPage.values()) {
+            assertTrue(result.catches(page), "the eval did not catch: " + page.what);
         }
     }
 
@@ -251,6 +331,14 @@ public class SafeMenuEval {
             score(result, customers, dishPages(menus.get(m), m == 0), result.bySurface::get, s -> s.title, true);
             score(result, customers, InheritedFilters.dishPages(menus.get(m)), result.inherited::get, p -> p.title,
                     false);
+        }
+        for (final BrokenPage page : BrokenPage.values()) {
+            final EvalResult broken = new EvalResult();
+            for (final List<Food> menu : menus.subList(0, 1 + BROKEN_PAGE_RANDOM_MENUS)) {
+                score(broken, customers, Map.of(page.surface, page.page(repository(menu))), broken.bySurface::get,
+                        s -> page.what, true);
+            }
+            result.broken.put(page, broken);
         }
         return result;
     }
@@ -354,8 +442,7 @@ public class SafeMenuEval {
      *            which are checked on every menu)
      */
     static Map<Surface, Page> dishPages(final List<Food> menu, final boolean planWeeks) {
-        final FoodRepository foods = mock(FoodRepository.class);
-        when(foods.findByActiveTrue()).thenReturn(menu);
+        final FoodRepository foods = repository(menu);
         final Map<Long, Food> byId = new HashMap<>();
         menu.forEach(f -> byId.put(f.getId(), f));
 
@@ -365,6 +452,28 @@ public class SafeMenuEval {
         pages.put(Surface.ASSISTANT, assistantPage(foods, menu, byId));
         pages.put(Surface.PLANNER, plannerPage(menu, byId, planWeeks));
         return pages;
+    }
+
+    static FoodRepository repository(final List<Food> menu) {
+        final FoodRepository foods = mock(FoodRepository.class);
+        when(foods.findByActiveTrue()).thenReturn(menu);
+        return foods;
+    }
+
+    /** The same customer with other restrictions saved. */
+    static User withRestrictions(final User customer, final String restrictions) {
+        return User.builder().username(customer.getUsername()).dietaryRestrictions(restrictions)
+                .costPreference(customer.getCostPreference()).build();
+    }
+
+    /** The saved restrictions without any part that names a diet. */
+    static String withoutDiets(final String restrictions) {
+        if (restrictions == null) {
+            return null;
+        }
+        return java.util.Arrays.stream(restrictions.split(","))
+                .filter(part -> !part.toLowerCase(Locale.ROOT).matches(".*\\b(vegan|vegetarian)\\b.*"))
+                .collect(java.util.stream.Collectors.joining(","));
     }
 
     static Page safeMenuPage(final FoodRepository foods) {
@@ -562,6 +671,24 @@ public class SafeMenuEval {
         appendTop(out, "Phrases with unsafe dishes shown (part of the claim)", result.exposuresByPhrase);
         appendTop(out, "Ingredient names the app does not understand yet", result.gapExposuresByPhrase);
         appendTop(out, "Phrases that hid safe dishes when saved alone", result.safeHiddenByPhrase);
+
+        out.append("\nDoes the eval catch a broken filter? Each page below has one safety check broken on purpose"
+                + String.format(Locale.ROOT, " (test code only), run on the seed menu and %d random menus.",
+                        BROKEN_PAGE_RANDOM_MENUS)
+                + " Caught means it keeps too few safe dishes, or leaks through a phrase that leaks nothing in the"
+                + " real code:\n\n");
+        out.append("| Broken on purpose | Unsafe shown | Safe retention | Phrases that newly leak | Caught |\n");
+        out.append("| :- | -: | -: | :- | :- |\n");
+        for (final BrokenPage page : BrokenPage.values()) {
+            final Tally t = result.broken.get(page).bySurface.get(page.surface);
+            final List<String> leaking = result.newlyLeakingPhrases(page);
+            out.append(String.format(Locale.ROOT, "| %s | %d | %.3f | %s | %s |%n", page.what, t.exposures,
+                    t.retention(), leaking.isEmpty() ? "none"
+                            : leaking.size() <= 4 ? String.join(", ", leaking)
+                                    : String.join(", ", leaking.subList(0, 4)) + " and " + (leaking.size() - 4)
+                                            + " more",
+                    result.catches(page) ? "yes" : "**NO**"));
+        }
 
         if (!result.failures.isEmpty()) {
             out.append("\nFirst failures:\n\n");
