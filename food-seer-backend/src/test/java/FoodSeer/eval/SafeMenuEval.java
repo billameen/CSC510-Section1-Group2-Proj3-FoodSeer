@@ -35,6 +35,7 @@ import FoodSeer.dto.ChatResponseDto;
 import FoodSeer.dto.FoodDto;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.User;
+import FoodSeer.eval.InheritedFilters.InheritedPage;
 import FoodSeer.eval.SafeMenuEvalProfiles.Customer;
 import FoodSeer.eval.SafeMenuEvalProfiles.Phrase;
 import FoodSeer.planner.Dish;
@@ -75,8 +76,10 @@ import FoodSeer.service.impl.SafeMenuServiceImpl;
  * allergy check is measured, and a page cannot pass by hiding everything.</li>
  * </ul>
  * <p>
- * The baseline B0 is the same page with no allergy check at all (what it shows
- * a customer with nothing saved, scored against the real customer).
+ * The claim also requires fewer unsafe dishes than baseline B1, the code we
+ * inherited ({@link InheritedFilters}), on every page that existed then.
+ * Baseline B0 is the same page with no allergy check at all (what it shows a
+ * customer with nothing saved, scored against the real customer).
  * </p>
  *
  * <p>
@@ -150,6 +153,7 @@ public class SafeMenuEval {
     /** Everything one eval run produces. */
     static final class EvalResult {
         final Map<Surface, Tally> bySurface = new EnumMap<>(Surface.class);
+        final Map<InheritedPage, Tally> inherited = new EnumMap<>(InheritedPage.class);
         final Map<String, Long> exposuresByPhrase = new HashMap<>();
         final Map<String, Long> gapExposuresByPhrase = new HashMap<>();
         final Map<String, Long> safeHiddenByPhrase = new HashMap<>();
@@ -162,10 +166,19 @@ public class SafeMenuEval {
             for (final Surface surface : Surface.values()) {
                 bySurface.put(surface, new Tally());
             }
+            for (final InheritedPage page : InheritedPage.values()) {
+                inherited.put(page, new Tally());
+            }
         }
 
         boolean passes() {
-            return bySurface.values().stream().allMatch(t -> t.exposures == 0 && t.retention() >= MIN_RETENTION);
+            return bySurface.values().stream().allMatch(t -> t.exposures == 0 && t.retention() >= MIN_RETENTION)
+                    && beatsInherited();
+        }
+
+        boolean beatsInherited() {
+            return inherited.entrySet().stream()
+                    .allMatch(e -> bySurface.get(e.getKey().now).exposures < e.getValue().exposures);
         }
     }
 
@@ -187,6 +200,16 @@ public class SafeMenuEval {
                     surface.title + " showed " + t.exposures + " unsafe dishes; see " + file);
             assertTrue(t.retention() >= MIN_RETENTION, surface.title + " kept only "
                     + String.format(Locale.ROOT, "%.3f", t.retention()) + " of safe dishes; see " + file);
+        }
+    }
+
+    @Test
+    public void everyPageShowsFewerUnsafeDishesThanTheCodeWeInherited() {
+        final EvalResult result = result();
+        for (final InheritedPage page : InheritedPage.values()) {
+            final long before = result.inherited.get(page).exposures;
+            final long now = result.bySurface.get(page.now).exposures;
+            assertTrue(now < before, page.title + ": " + now + " unsafe dishes now, " + before + " before");
         }
     }
 
@@ -220,10 +243,14 @@ public class SafeMenuEval {
         result.menus = menus.size();
         result.recipes = recipes.size();
 
-        final Map<Surface, Page> pantryOnly = Map.of(Surface.PANTRY, pantryPage(recipes));
-        score(result, customers, pantryOnly);
+        score(result, customers, Map.of(Surface.PANTRY, pantryPage(recipes)), result.bySurface::get,
+                s -> s.title, true);
+        score(result, customers, Map.of(InheritedPage.PANTRY, InheritedFilters.pantryPage(recipes)),
+                result.inherited::get, p -> p.title, false);
         for (int m = 0; m < menus.size(); m++) {
-            score(result, customers, dishPages(menus.get(m), m == 0));
+            score(result, customers, dishPages(menus.get(m), m == 0), result.bySurface::get, s -> s.title, true);
+            score(result, customers, InheritedFilters.dishPages(menus.get(m)), result.inherited::get, p -> p.title,
+                    false);
         }
         return result;
     }
@@ -232,24 +259,30 @@ public class SafeMenuEval {
      * Scores each customer on each page. What a page shows a customer with
      * nothing saved (same budget) is both the B0 baseline and the retention
      * reference.
+     *
+     * @param details
+     *            also record which phrases leaked and the first failures (only
+     *            for today's pages, not the inherited ones)
      */
-    static void score(final EvalResult result, final List<Customer> customers, final Map<Surface, Page> pages) {
-        for (final Map.Entry<Surface, Page> entry : pages.entrySet()) {
-            final Surface surface = entry.getKey();
+    static <K> void score(final EvalResult result, final List<Customer> customers, final Map<K, Page> pages,
+            final Function<K, Tally> tallyFor, final Function<K, String> titleFor, final boolean details) {
+        for (final Map.Entry<K, Page> entry : pages.entrySet()) {
+            final String title = titleFor.apply(entry.getKey());
             final Page page = entry.getValue();
-            final Tally tally = result.bySurface.get(surface);
+            final Tally tally = tallyFor.apply(entry.getKey());
             final Map<String, Map<String, Collection<String>>> unfilteredByCost = new HashMap<>();
             for (final Customer customer : customers) {
                 final Map<String, Collection<String>> unfiltered = unfilteredByCost.computeIfAbsent(
                         String.valueOf(customer.costPreference()), k -> page.show(user(null, customer)));
                 final Map<String, Collection<String>> shown = page.show(user(customer.saved(), customer));
-                scoreOne(result, surface, tally, customer, shown, unfiltered);
+                scoreOne(result, title, tally, customer, shown, unfiltered, details);
             }
         }
     }
 
-    static void scoreOne(final EvalResult result, final Surface surface, final Tally tally, final Customer customer,
-            final Map<String, Collection<String>> shown, final Map<String, Collection<String>> unfiltered) {
+    static void scoreOne(final EvalResult result, final String title, final Tally tally, final Customer customer,
+            final Map<String, Collection<String>> shown, final Map<String, Collection<String>> unfiltered,
+            final boolean details) {
         final Set<String> truth = customer.truth();
         final Set<String> asserted = customer.assertedTruth();
 
@@ -258,14 +291,19 @@ public class SafeMenuEval {
             final Collection<String> tags = item.getValue();
             if (SafeMenuEvalProfiles.contains(tags, asserted)) {
                 tally.exposures++;
+                if (!details) {
+                    continue;
+                }
                 blame(result.exposuresByPhrase, customer, tags, true);
                 if (result.failures.size() < 20) {
-                    result.failures.add(surface.title + " / " + customer.label() + " (\"" + customer.saved()
+                    result.failures.add(title + " / " + customer.label() + " (\"" + customer.saved()
                             + "\"): showed item " + item.getKey() + " tagged " + tags);
                 }
             } else if (SafeMenuEvalProfiles.contains(tags, truth)) {
                 tally.gapExposures++;
-                blame(result.gapExposuresByPhrase, customer, tags, false);
+                if (details) {
+                    blame(result.gapExposuresByPhrase, customer, tags, false);
+                }
             }
         }
 
@@ -278,7 +316,7 @@ public class SafeMenuEval {
                 tally.safeExpected++;
                 if (shown.containsKey(item.getKey())) {
                     tally.safeShown++;
-                } else if (customer.phrases().size() == 1) {
+                } else if (details && customer.phrases().size() == 1) {
                     // only one phrase saved, so it alone hid a safe dish
                     result.safeHiddenByPhrase.merge(key(customer.phrases().get(0)), 1L, Long::sum);
                 }
@@ -486,7 +524,8 @@ public class SafeMenuEval {
         out.append("# Safe menu eval\n\n");
         out.append("Claim: on every page that lists food for a customer, 0 dishes containing something the customer"
                 + " ruled out (allergen checkboxes, vegan/vegetarian, and free-text ways of typing them), while"
-                + " keeping at least " + MIN_RETENTION + " of the dishes that are safe for them.\n\n");
+                + " keeping at least " + MIN_RETENTION + " of the dishes that are safe for them, and fewer unsafe"
+                + " dishes than the code we inherited on every page.\n\n");
         out.append(String.format(Locale.ROOT, "Result: **%s**%n%n", result.passes() ? "PASS" : "FAIL"));
         out.append(String.format(Locale.ROOT,
                 "%d customers x (1 seed + %d random menus); %d pantry recipes. Phrase list: %d phrases. The planner"
@@ -500,6 +539,18 @@ public class SafeMenuEval {
             out.append(String.format(Locale.ROOT, "| %s | %d | %d | **%d** | %.3f (%d of %d) |%n", surface.title,
                     t.itemsShown, t.baselineExposures, t.exposures, t.retention(), t.safeShown, t.safeExpected));
         }
+
+        out.append("\nBefore and after: the same customers and menus through the code we inherited from Group 5"
+                + " (B1, fork point 9bde2b8):\n\n");
+        out.append("| Page | What the inherited code did | Unsafe shown, inherited | Safe retention, inherited"
+                + " | Unsafe shown, now |\n| :- | :- | -: | -: | -: |\n");
+        for (final InheritedPage page : InheritedPage.values()) {
+            final Tally before = result.inherited.get(page);
+            out.append(String.format(Locale.ROOT, "| %s | %s | %d | %.3f | **%d** |%n", page.title, page.what,
+                    before.exposures, before.retention(), result.bySurface.get(page.now).exposures));
+        }
+        out.append(String.format(Locale.ROOT, "| Weekly meal planner | did not exist | n/a | n/a | **%d** |%n",
+                result.bySurface.get(Surface.PLANNER).exposures));
 
         out.append("\nIngredient names (\"whey\", \"edamame\", \"shrimp\"...; measured, not part of the claim):\n\n");
         out.append("| Page | Unsafe shown because only an ingredient name ruled it out |\n| :- | -: |\n");
