@@ -117,6 +117,30 @@ class ChatServiceImplTest {
     }
 
     @Test
+    void theResponseNamesTheDishesHiddenForTheCustomersAllergies() {
+        signedInWith("PEANUTS, FISH");
+        modelAnswers("{\"reply\": \"Try the salad.\", \"foodIds\": [1]}");
+
+        final ChatResponseDto response = chatService.sendMessage(new ChatRequestDto("what should I eat?"));
+
+        assertEquals(List.of("COOKIES", "SALMON"), response.getHiddenForAllergies(),
+                "every dish with one of the customer's allergens, sorted, in stock or not");
+        assertNull(response.getNotice(), "nothing was dropped after the model answered");
+    }
+
+    @Test
+    void nothingIsListedAsHiddenWithoutAllergiesOrWithoutPrefiltering() {
+        signedInWith(null);
+        modelAnswers("{\"reply\": \"Anything goes.\", \"foodIds\": []}");
+        assertEquals(List.of(), chatService.sendMessage(new ChatRequestDto("hi")).getHiddenForAllergies());
+
+        signedInWith("PEANUTS");
+        chatService = new ChatServiceImpl(foodRepository, userService, model, 6, false);
+        assertEquals(List.of(), chatService.sendMessage(new ChatRequestDto("hi")).getHiddenForAllergies(),
+                "the model saw every dish, so nothing was hidden");
+    }
+
+    @Test
     void cardsAreTheModelsIdsAfterTheSafetyFilter() {
         modelAnswers("{\"reply\": \"Try these.\", \"foodIds\": [2, 999, 5, 1, 3]}");
 

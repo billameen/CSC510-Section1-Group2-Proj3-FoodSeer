@@ -3,6 +3,7 @@ package FoodSeer.service.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -176,7 +177,25 @@ public class ChatServiceImpl implements ChatService {
             cards.add(ChatFoodDto.of(food));
         }
         return new ChatResponseDto(replyText(parsed.reply(), result.safeFoods(), unsafeForCustomer), cards,
-                ChatSafetyFilter.noticeFor(result));
+                ChatSafetyFilter.noticeFor(result), prefilterMenu ? hiddenNames(unsafeForCustomer) : List.of());
+    }
+
+    /**
+     * Names the dishes kept from the model because of the customer's
+     * allergies, so the page can show what was hidden and why.
+     *
+     * @param unsafeForCustomer
+     *            every active menu dish with an allergen on the customer's list
+     * @return their names, sorted, without duplicates
+     */
+    static List<String> hiddenNames(final List<Food> unsafeForCustomer) {
+        final TreeSet<String> names = new TreeSet<>();
+        for (final Food food : unsafeForCustomer) {
+            if (food.getFoodName() != null && !food.getFoodName().isBlank()) {
+                names.add(food.getFoodName().trim());
+            }
+        }
+        return List.copyOf(names);
     }
 
     /**

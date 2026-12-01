@@ -48,6 +48,11 @@ Steps 3 and 7 both apply the allergy check. Step 3 keeps the model from
 seeing unsafe dishes at all; step 7 is the guarantee, because a model can
 always invent an id or repeat one from the conversation.
 
+Because step 3 already hides unsafe dishes, step 7's notice is rare with a
+real model. So the response also lists the dishes step 3 hid, and the page
+shows them under each reply. The customer sees what was kept from them and
+why, not only the rare drop after the fact.
+
 ## API
 
 `POST /api/chat`, see [INSTALL.md](../INSTALL.md#api-endpoints) for an example.
@@ -59,6 +64,7 @@ always invent an id or repeat one from the conversation.
 | response `message` | Always present |
 | response `foods` | Dish cards (`id`, `foodName`, `price`, `calories`, `allergies`), already checked |
 | response `notice` | Set only when suggestions were left out |
+| response `hiddenForAllergies` | Names of the dishes kept from the model because of the customer's allergies; the page shows them under the reply ("Hidden for your allergies: Cookies and Granola Bar"). Empty when nothing was hidden |
 
 | Status | When |
 | :- | :- |

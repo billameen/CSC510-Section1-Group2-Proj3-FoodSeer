@@ -32,6 +32,27 @@ public class ChatResponseDto {
     private String notice;
 
     /**
+     * Names of the menu dishes the model was not shown because they contain
+     * something on the customer's allergy list, so the page can say what was
+     * hidden; empty when nothing was
+     */
+    private List<String> hiddenForAllergies = List.of();
+
+    /**
+     * Creates an answer with cards and a notice, hiding nothing.
+     *
+     * @param message
+     *            the reply text
+     * @param foods
+     *            the checked dishes to show as cards
+     * @param notice
+     *            what was left out, or null
+     */
+    public ChatResponseDto(final String message, final List<ChatFoodDto> foods, final String notice) {
+        this(message, foods, notice, List.of());
+    }
+
+    /**
      * Creates a text-only answer.
      *
      * @param message
