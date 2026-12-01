@@ -1,8 +1,8 @@
 package FoodSeer.chat;
 
 import java.util.List;
-import java.util.Locale;
 
+import FoodSeer.constant.BudgetTier;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.User;
 
@@ -48,7 +48,7 @@ public final class ChatPromptBuilder {
         if (!restrictions.isEmpty() && menuIsPrefiltered) {
             prompt.append("(Dishes containing these were already removed from the menu below.)\n");
         }
-        final Integer maxPrice = maxPrice(user == null ? null : user.getCostPreference());
+        final Integer maxPrice = BudgetTier.maxDishPriceFor(user == null ? null : user.getCostPreference());
         prompt.append("Customer budget: ")
                 .append(maxPrice == null ? "no limit" : "up to $" + maxPrice + " per dish").append("\n\n");
 
@@ -65,30 +65,6 @@ public final class ChatPromptBuilder {
                     .append(tags(food)).append('\n');
         }
         return prompt.toString();
-    }
-
-    /**
-     * Turns a saved budget choice into a per-dish price limit, the same way the
-     * Recommendations page does.
-     *
-     * @param costPreference
-     *            "budget", "moderate", "premium", "no-limit" or null
-     * @return the most a dish may cost, or null for no limit
-     */
-    public static Integer maxPrice(final String costPreference) {
-        if (costPreference == null) {
-            return null;
-        }
-        switch (costPreference.trim().toLowerCase(Locale.ROOT)) {
-            case "budget":
-                return 10;
-            case "moderate":
-                return 20;
-            case "premium":
-                return 35;
-            default:
-                return null;
-        }
     }
 
     private static String tags(final Food food) {

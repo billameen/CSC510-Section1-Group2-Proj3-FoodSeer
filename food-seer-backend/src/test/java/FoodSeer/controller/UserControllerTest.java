@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 
@@ -149,20 +150,61 @@ class UserControllerTest {
     @Test
     @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldUpdateUserPreferences() throws Exception {
-        UserPreferencesDto prefs = new UserPreferencesDto("LOW", "VEGAN", null);
+        UserPreferencesDto prefs = new UserPreferencesDto("budget", "VEGAN", null);
 
         mockMvc.perform(put("/api/users/me/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(prefs)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("testuser"))
-                .andExpect(jsonPath("$.costPreference").value("LOW"))
+                .andExpect(jsonPath("$.costPreference").value("budget"))
                 .andExpect(jsonPath("$.dietaryRestrictions").value("VEGAN"));
+    }
+
+    /** Milestone 1b (#19): only the four budget tiers can be saved. */
+    @Test
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
+    void shouldRejectAnUnknownCostPreference() throws Exception {
+        UserPreferencesDto prefs = new UserPreferencesDto("one-million-dollars", "VEGAN", null);
+
+        mockMvc.perform(put("/api/users/me/preferences")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prefs)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Unknown budget: one-million-dollars. Choose budget, moderate, premium or no-limit."));
+
+        assertNull(userRepository.findByUsername("testuser").orElseThrow().getCostPreference(),
+                "a rejected request must not change what is saved");
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
+    void shouldStoreTheCostPreferenceInOneSpelling() throws Exception {
+        UserPreferencesDto prefs = new UserPreferencesDto("No Limit", "", null);
+
+        mockMvc.perform(put("/api/users/me/preferences")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prefs)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.costPreference").value("no-limit"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
+    void shouldClearTheCostPreferenceWhenBlank() throws Exception {
+        UserPreferencesDto prefs = new UserPreferencesDto("  ", "", null);
+
+        mockMvc.perform(put("/api/users/me/preferences")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prefs)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.costPreference").doesNotExist());
     }
 
     @Test
     void shouldRejectUnauthenticatedUpdatePreferences() throws Exception {
-        UserPreferencesDto prefs = new UserPreferencesDto("LOW", "VEGAN", null);
+        UserPreferencesDto prefs = new UserPreferencesDto("budget", "VEGAN", null);
 
         mockMvc.perform(put("/api/users/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -188,7 +230,7 @@ class UserControllerTest {
     @Test
     @WithMockUser(username = "ghostuser", roles = "CUSTOMER")
     void shouldReturn404WhenUpdatingPreferencesForMissingUser() throws Exception {
-        UserPreferencesDto prefs = new UserPreferencesDto("LOW", "VEGAN", null);
+        UserPreferencesDto prefs = new UserPreferencesDto("budget", "VEGAN", null);
 
         mockMvc.perform(put("/api/users/me/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
