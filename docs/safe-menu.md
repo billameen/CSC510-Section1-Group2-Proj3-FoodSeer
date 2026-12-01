@@ -190,7 +190,7 @@ point (`9bde2b8`) to Java, citing the old file and lines:
 - the pantry alias table
 - the assistant that sent the whole menu to the model
 
-**Can it fail?** Yes, and it does (below). It also catches three filters
+**Can it fail?** Yes. Its first run failed (below). It also catches three filters
 broken on purpose in test code (`BrokenPage`). A broken filter counts as
 caught only if it keeps fewer than 0.95 of safe dishes, or leaks through a
 phrase that leaks nothing in the real code. That way the phrases the real
@@ -235,8 +235,60 @@ budget, so they showed more dishes of every kind.
   meat" hide a few safe dishes, because a dish tagged MEAT could be any meat.
   Retention stays at 0.991.
 
-The decision (persevere, re-plan or descope) is recorded in
+### Spiral review and second result: PASS
+
+The review is recorded on
 [#22](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/issues/22).
+It weighed three options:
+
+- **Persevere:** teach the matcher the two words.
+- **Re-plan:** remove the free-text box, or warn when a typed word is not
+  recognized.
+- **Descope:** claim checkboxes and diets only. This was rejected, because it
+  would pass only by leaving out the one input path that fails.
+
+**Decision: persevere.** These are general allergy terms, not eval artifacts.
+
+**The fix** changes only `AllergenMatcher` (`5fec091`). Nothing in the eval
+changed.
+
+- **"seafood"** is now a group: every fish and shellfish. This works on both
+  sides, so a dish tagged SEAFOOD counts too.
+- **"celiac" and "coeliac"** rule out gluten on the customer's side only, like
+  a diet. A condition describes a person, not a dish, so a CELIAC-FRIENDLY dish
+  is no longer hidden from a celiac. Before the fix, "celiac" matched that tag
+  and nothing with gluten.
+- **Tests:** five new `AllergenMatcherTest` tests. Four of them failed on the
+  old code.
+
+Full report:
+[`safe-menu-eval-runs/02-celiac-and-seafood.md`](safe-menu-eval-runs/02-celiac-and-seafood.md).
+
+| Page | Unsafe, inherited (B1) | Unsafe, first run | Unsafe, after the fix | Safe retention |
+| :- | -: | -: | -: | -: |
+| Safe menu (Quiz / Recommendations) | 312,883 / 170,490 | 6,874 | **0** | 0.991 |
+| Calorie list (Personal Diet) | 216,089 | 10,562 | **0** | 0.991 |
+| Pantry pairing | 672 | 19 | **0** | 1.000 |
+| AI assistant | 312,883 | 8,968 | **0** | 0.991 |
+| Weekly meal planner | did not exist | 8,968 | **0** | 0.991 |
+
+- **Nothing safe was hidden.** Retention did not move.
+- **The eval can still fail.** It still catches all three broken filters.
+  "Drops diets" now leaks 3,806 dishes instead of 4,697, because "celiac" no
+  longer leaks alongside it.
+- **The other evals did not move.** They share the matcher, so they were rerun:
+  - the trace-back M0 report is byte-identical to
+    [run 12](m0-runs/12-diet-expansion.md)
+  - the chat safety eval still has 0 violations in 2,160 responses
+
+**The risk we accept.**
+
+- **The next unknown category word would leak the same way.** The eval covers
+  only the 92 phrases written before its first run. A word nobody thought of
+  would still match only itself.
+- **Ingredient names still leak.** Thirteen names (semolina, edamame, cheese,
+  tofu, casein, whey and others) are measured but not part of the claim. See
+  below.
 
 ```
 cd food-seer-backend
