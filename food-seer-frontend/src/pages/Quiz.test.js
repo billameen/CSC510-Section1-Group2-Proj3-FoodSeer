@@ -4,10 +4,11 @@ import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Quiz from './Quiz';
-import { getCurrentUser, getAllFoods } from '../services/api';
+import { getCurrentUser, getSafeFoods, getAllFoods } from '../services/api';
 
 jest.mock('../services/api', () => ({
   getCurrentUser: jest.fn(),
+  getSafeFoods: jest.fn(),
   getAllFoods: jest.fn(),
 }));
 
@@ -15,24 +16,29 @@ const food = (id, foodName, price, allergies = [], amount = 5) => ({
   id, foodName, price, allergies, amount, rating: 0, numberOfRatings: 0,
 });
 
-// Every dish below is a good match for the answers in answerQuiz(), so only
-// the customer's restrictions, budget and stock can keep one off the results.
-const MENU = [
-  food(1, 'PEANUT COOKIE', 3, ['PEANUT']),
-  food(2, 'CHOCOLATE CAKE', 7, ['MILK']),
-  food(3, 'FRUIT YOGURT', 4, []),
-  food(4, 'GOLD LEAF CAKE', 30, []),
-  food(5, 'ICE CREAM CAKE', 6, [], 0),
-];
+const FRUIT_YOGURT = food(3, 'FRUIT YOGURT', 4);
+const CHOCOLATE_CAKE = food(2, 'CHOCOLATE CAKE', 7, ['MILK']);
+const PEANUT_COOKIE = food(1, 'PEANUT COOKIE', 3, ['PEANUTS']);
 
-// /api/users/me returns the preferences at the top level, as saved by the
-// Preferences page: a comma-separated string and a tier name.
-const customer = (dietaryRestrictions, costPreference = 'no-limit') => ({
-  id: 7, username: 'quizzer', role: 'ROLE_CUSTOMER', dietaryRestrictions, costPreference,
+// What GET /api/foods/safe returns: the dishes the server kept, and how many
+// it hid for each reason.
+const safeMenu = (foods, extra = {}) => ({
+  foods,
+  menuSize: 31,
+  hiddenForAllergens: 0,
+  hiddenOutOfStock: 0,
+  hiddenOverBudget: 0,
+  costPreference: 'no-limit',
+  dietaryRestrictions: null,
+  ...extra,
 });
+
+const CUSTOMER = { id: 7, username: 'quizzer', role: 'ROLE_CUSTOMER' };
 
 const renderPage = () => render(<MemoryRouter><Quiz /></MemoryRouter>);
 
+// Every dish above is a good match for these answers, so the quiz would rank
+// any of them in the top five if it were sent.
 const answerQuiz = async () => {
   // Wait until the menu has loaded, or the quiz would score an empty list.
   await screen.findByText(/Available options/);
@@ -48,38 +54,59 @@ describe('Quiz', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
-    getAllFoods.mockResolvedValue(MENU);
+    getCurrentUser.mockResolvedValue(CUSTOMER);
   });
 
-  test('a customer allergic to PEANUT is never shown a peanut dish', async () => {
-    getCurrentUser.mockResolvedValue(customer('PEANUT'));
+  test('ranks only the dishes the server says are safe, and never reads the whole menu', async () => {
+    // the server hid PEANUT COOKIE and CHOCOLATE CAKE for "peanuts, milk"
+    getSafeFoods.mockResolvedValue(safeMenu([FRUIT_YOGURT], {
+      dietaryRestrictions: 'peanuts, milk', hiddenForAllergens: 2,
+    }));
 
     renderPage();
     await answerQuiz();
 
-    expect(screen.queryByText('PEANUT COOKIE')).not.toBeInTheDocument();
     expect(screen.getByText('FRUIT YOGURT')).toBeInTheDocument();
-  });
-
-  test('every saved restriction is applied, not just the first', async () => {
-    getCurrentUser.mockResolvedValue(customer('PEANUT, MILK'));
-
-    renderPage();
-    await answerQuiz();
-
     expect(screen.queryByText('PEANUT COOKIE')).not.toBeInTheDocument();
-    expect(screen.queryByText('CHOCOLATE CAKE')).not.toBeInTheDocument();
-    expect(screen.getByText('FRUIT YOGURT')).toBeInTheDocument();
+    expect(screen.getByText(/All recommendations exclude peanuts, milk/)).toBeInTheDocument();
+    expect(getAllFoods).not.toHaveBeenCalled();
   });
 
-  test('the budget tier and stock are applied', async () => {
-    getCurrentUser.mockResolvedValue(customer('', 'budget'));
+  test('has no allergy check of its own: what the server sends is what is ranked', async () => {
+    // The server never sends a MILK dish to a MILK customer. Sending one here
+    // shows the page does not filter again, so it cannot disagree with the
+    // server about what is safe.
+    getSafeFoods.mockResolvedValue(safeMenu([CHOCOLATE_CAKE, FRUIT_YOGURT], { dietaryRestrictions: 'MILK' }));
 
     renderPage();
     await answerQuiz();
 
-    expect(screen.queryByText('GOLD LEAF CAKE')).not.toBeInTheDocument();
-    expect(screen.queryByText('ICE CREAM CAKE')).not.toBeInTheDocument();
-    expect(screen.getByText('PEANUT COOKIE')).toBeInTheDocument();
+    expect(screen.getByText('CHOCOLATE CAKE')).toBeInTheDocument();
+  });
+
+  test('shows the saved budget tier and how many dishes the allergies hid', async () => {
+    getSafeFoods.mockResolvedValue(safeMenu([FRUIT_YOGURT], {
+      costPreference: 'premium', dietaryRestrictions: 'peanuts, vegan', hiddenForAllergens: 18,
+    }));
+
+    renderPage();
+
+    expect(await screen.findByText(/Premium \(any price\)/)).toBeInTheDocument();
+    expect(screen.getByText(/peanuts, vegan \(18 dishes hidden\)/)).toBeInTheDocument();
+  });
+
+  test('results saved before an allergy was added keep only dishes the server still lists', async () => {
+    // finished the quiz last week, before saving PEANUTS
+    localStorage.setItem(`quizState_${CUSTOMER.id}`, JSON.stringify({
+      currentQuestion: 4, answers: {}, isComplete: true,
+      recommendations: [PEANUT_COOKIE, { ...FRUIT_YOGURT, price: 99 }],
+    }));
+    getSafeFoods.mockResolvedValue(safeMenu([FRUIT_YOGURT], { dietaryRestrictions: 'PEANUTS' }));
+
+    renderPage();
+
+    expect(await screen.findByText('FRUIT YOGURT')).toBeInTheDocument();
+    expect(screen.queryByText('PEANUT COOKIE')).not.toBeInTheDocument();
+    expect(screen.getByText('$4.00')).toBeInTheDocument();
   });
 });

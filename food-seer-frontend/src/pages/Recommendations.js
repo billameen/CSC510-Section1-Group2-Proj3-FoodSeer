@@ -1,11 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getCurrentUser, logout, getAllFoods } from '../services/api';
+import { getCurrentUser, logout, getSafeFoods } from '../services/api';
+
+// "18 for your allergies or diet, 2 out of stock": only the reasons that hid something.
+const hiddenSummary = (menu) =>
+  [
+    [menu.hiddenForAllergens, 'for your allergies or diet'],
+    [menu.hiddenOutOfStock, 'out of stock'],
+    [menu.hiddenOverBudget, 'over your budget'],
+  ]
+    .filter(([count]) => count > 0)
+    .map(([count, reason]) => `${count} ${reason}`)
+    .join(', ');
 
 const Recommendations = () => {
   const [user, setUser] = useState(null);
-  const [foods, setFoods] = useState([]);
-  const [filteredFoods, setFilteredFoods] = useState([]);
+  // GET /api/foods/safe: the server applies the saved allergies, diet, budget
+  // and stock with the same check as the AI assistant, and says how many
+  // dishes it hid for each reason. This page only shows the result.
+  const [menu, setMenu] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -15,11 +28,7 @@ const Recommendations = () => {
         const userData = await getCurrentUser();
         setUser(userData);
 
-        const foodsData = await getAllFoods();
-        setFoods(foodsData);
-
-        // Filter foods based on user preferences
-        filterFoodsByPreferences(foodsData, userData);
+        setMenu(await getSafeFoods());
       } catch (error) {
         console.error('Error fetching data:', error);
         navigate('/');
@@ -30,49 +39,6 @@ const Recommendations = () => {
 
     fetchData();
   }, [navigate]);
-
-  const filterFoodsByPreferences = (foodsData, userData) => {
-    let filtered = [...foodsData];
-
-    // Filter by budget/cost preference (cumulative ranges)
-    if (userData.costPreference && userData.costPreference !== 'no-limit') {
-      const budget = userData.costPreference.toLowerCase();
-      
-      if (budget === 'budget') {
-        // Budget option: $0-$10 (most affordable)
-        filtered = filtered.filter(food => food.price <= 10);
-      } else if (budget === 'moderate') {
-        // Moderate option: $0-$20 (includes budget + mid-range)
-        filtered = filtered.filter(food => food.price <= 20);
-      } else if (budget === 'premium') {
-        // Premium option: $0-$35 (includes everything)
-        filtered = filtered.filter(food => food.price <= 35);
-      }
-      // If no-limit or unrecognized value, show all foods (no filtering)
-    }
-
-    // Filter by dietary restrictions (allergies)
-    if (userData.dietaryRestrictions) {
-      const restrictionsInput = userData.dietaryRestrictions.toLowerCase();
-      const userRestrictions = restrictionsInput.split(',').map(r => r.trim()).filter(r => r.length > 0);
-      
-      filtered = filtered.filter(food => {
-        if (!food.allergies || food.allergies.length === 0) {
-          return true; // No allergies means safe for all
-        }
-        
-        // Check if any of the food's allergies match user's restrictions
-        const foodAllergies = food.allergies.map(a => a.toLowerCase());
-        
-        // Return false if any user restriction matches any food allergen
-        return !userRestrictions.some(restriction => 
-          foodAllergies.some(allergy => allergy === restriction)
-        );
-      });
-    }
-
-    setFilteredFoods(filtered);
-  };
 
   const handleLogout = () => {
     logout();
@@ -103,6 +69,9 @@ const Recommendations = () => {
       </span>
     );
   };
+
+  const shownFoods = menu?.foods || [];
+  const hidden = menu ? hiddenSummary(menu) : '';
 
   if (loading) {
     return (
@@ -155,14 +124,14 @@ const Recommendations = () => {
 
       <div className="recommendations-content">
         <h2>Your Personalized Recommendations</h2>
-        {filteredFoods.length === 0 ? (
+        {shownFoods.length === 0 ? (
           <div className="no-recommendations">
             <p>No foods match your current preferences.</p>
             <p>Try adjusting your budget or dietary restrictions, or browse all available foods.</p>
           </div>
         ) : (
           <div className="recommendations-grid">
-            {filteredFoods.map((food) => (
+            {shownFoods.map((food) => (
               <div key={food.id} className="recommendation-card">
                 <div className="recommendation-icon">🍽️</div>
                 <h3>{food.foodName}</h3>
@@ -199,7 +168,8 @@ const Recommendations = () => {
 
       <div className="recommendations-footer">
         <p>Recommendations are based on your cost preference ({user?.costPreference || 'not set'}) and dietary restrictions ({user?.dietaryRestrictions || 'none'}).</p>
-        <p>Showing {filteredFoods.length} of {foods.length} available foods.</p>
+        <p>Showing {shownFoods.length} of {menu?.menuSize ?? 0} dishes on the menu.</p>
+        {hidden && <p className="hidden-summary">Hidden: {hidden}.</p>}
       </div>
     </div>
   );

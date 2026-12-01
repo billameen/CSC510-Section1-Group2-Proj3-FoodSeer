@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getCurrentUser, getAllFoods } from '../services/api';
+import { getCurrentUser, getSafeFoods } from '../services/api';
+import { budgetLabel } from '../components/BudgetQuestion';
 import '../index.css';
 
 const Quiz = () => {
@@ -9,11 +10,11 @@ const Quiz = () => {
   const [answers, setAnswers] = useState({});
   const [recommendations, setRecommendations] = useState([]);
   const [isComplete, setIsComplete] = useState(false);
-  const [userPreferences, setUserPreferences] = useState(null);
+  // GET /api/foods/safe: the dishes this customer may be offered, and why the rest were hidden
+  const [safeMenu, setSafeMenu] = useState(null);
   const [availableFoods, setAvailableFoods] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [stateLoaded, setStateLoaded] = useState(false);
-  const [userAllergies, setUserAllergies] = useState([]);
 
   const questions = [
     {
@@ -93,31 +94,25 @@ const Quiz = () => {
         const user = await getCurrentUser();
         setCurrentUserId(user.id);
 
-        // /api/users/me returns costPreference and dietaryRestrictions at the
-        // top level; dietaryRestrictions is a comma-separated string such as
-        // "PEANUTS, MILK". (This used to read user.preferences, which never
-        // existed, so none of the filters below ever ran.)
-        const preferences = {
-          budget: user.costPreference || null,
-          dietaryRestrictions: (user.dietaryRestrictions || '')
-            .split(',')
-            .map((restriction) => restriction.trim())
-            .filter((restriction) => restriction.length > 0),
-        };
-        setUserPreferences(preferences);
-        setUserAllergies(preferences.dietaryRestrictions);
-
-        const foods = await getAllFoods();
-        // Filter by budget and allergies - CRITICAL: only safe foods
-        const filtered = filterFoodsByPreferences(foods, preferences);
-        setAvailableFoods(filtered);
+        // The server applies the saved allergies and diet, the budget tier and
+        // stock, with the same check as the AI assistant. The quiz only ranks
+        // what it sends back, so it has no allergy check of its own.
+        const menu = await getSafeFoods();
+        setSafeMenu(menu);
+        setAvailableFoods(menu.foods);
 
         // Load user-specific quiz state
         const savedState = loadState(user.id);
         if (savedState) {
           setCurrentQuestion(savedState.currentQuestion);
           setAnswers(savedState.answers);
-          setRecommendations(savedState.recommendations);
+          // Saved results can predate a change to the customer's allergies or
+          // budget, so keep only dishes the server still lists, with today's
+          // price and stock.
+          const stillSafe = new Map(menu.foods.map((food) => [food.id, food]));
+          setRecommendations(savedState.recommendations
+            .map((saved) => stillSafe.get(saved.id))
+            .filter(Boolean));
           setIsComplete(savedState.isComplete);
         }
         setStateLoaded(true);
@@ -144,38 +139,6 @@ const Quiz = () => {
     localStorage.setItem(`quizState_${currentUserId}`, JSON.stringify(state));
   }, [currentQuestion, answers, recommendations, isComplete, currentUserId, stateLoaded]);
 
-  const filterFoodsByPreferences = (foods, preferences) => {
-    if (!preferences) return foods;
-
-    let filtered = foods.filter(food => food.amount > 0); // Only in-stock items
-
-    // Filter by budget
-    if (preferences.budget) {
-      const budgetMap = {
-        'budget': 10,
-        'moderate': 20,
-        'premium': 35
-      };
-      const maxPrice = budgetMap[preferences.budget.toLowerCase()] || Infinity;
-      filtered = filtered.filter(food => food.price <= maxPrice);
-    }
-
-    // Filter by dietary restrictions (allergies), already split into a list
-    const allergies = preferences.dietaryRestrictions || [];
-    if (allergies.length > 0) {
-      filtered = filtered.filter(food => {
-        const foodAllergies = food.allergies || [];
-        return !allergies.some(allergy =>
-          foodAllergies.some(foodAllergy =>
-            foodAllergy.toLowerCase() === allergy.toLowerCase()
-          )
-        );
-      });
-    }
-
-    return filtered;
-  };
-
   const handleAnswer = (value) => {
     const newAnswers = { ...answers, [questions[currentQuestion].id]: value };
     setAnswers(newAnswers);
@@ -189,20 +152,8 @@ const Quiz = () => {
   };
 
   const generateRecommendations = (userAnswers) => {
-    // SAFETY CHECK: Double-verify all foods are allergen-free
-    const safeFoods = availableFoods.filter(food => {
-      const foodAllergies = (food.allergies || []).map(a => a.toLowerCase());
-      const userAllergyList = userAllergies.map(a => a.toLowerCase());
-      const hasAllergen = userAllergyList.some(allergy => foodAllergies.includes(allergy));
-      
-      if (hasAllergen) {
-        console.warn(`SAFETY: Filtered out ${food.foodName} - contains allergens: ${food.allergies.join(', ')}`);
-      }
-      
-      return !hasAllergen;
-    });
-
-    let scored = safeFoods.map(food => {
+    // availableFoods is already safe: the server left out everything else.
+    let scored = availableFoods.map(food => {
       let score = 0;
       const foodName = food.foodName.toLowerCase();
 
@@ -287,18 +238,11 @@ const Quiz = () => {
     scored.sort((a, b) => b.score - a.score);
     const top5 = scored.slice(0, 5).filter(food => food.score > 0);
 
-    // FINAL SAFETY VERIFICATION
-    const verifiedSafe = top5.filter(food => {
-      const foodAllergies = (food.allergies || []).map(a => a.toLowerCase());
-      const userAllergyList = userAllergies.map(a => a.toLowerCase());
-      return !userAllergyList.some(allergy => foodAllergies.includes(allergy));
-    });
-
-    if (verifiedSafe.length === 0) {
+    if (top5.length === 0) {
       // If no good matches, show any available safe foods
-      setRecommendations(safeFoods.slice(0, 5));
+      setRecommendations(availableFoods.slice(0, 5));
     } else {
-      setRecommendations(verifiedSafe);
+      setRecommendations(top5);
     }
 
     setIsComplete(true);
@@ -345,9 +289,9 @@ const Quiz = () => {
       <div className="quiz-header">
         <h2>📋 Your Personalized Recommendations</h2>
         <p>Based on your preferences and quiz answers</p>
-        {userAllergies.length > 0 && (
+        {safeMenu?.dietaryRestrictions && (
           <div className="allergen-safety-notice">
-            ✅ <strong>Allergen-Safe:</strong> All recommendations exclude {userAllergies.join(', ')}
+            ✅ <strong>Allergen-Safe:</strong> All recommendations exclude {safeMenu.dietaryRestrictions}
           </div>
         )}
       </div>
@@ -449,13 +393,12 @@ const Quiz = () => {
       <div className="quiz-footer">
         <div className="quiz-info-box">
           <div className="quiz-info-item">
-            💰 <strong>Budget:</strong> {userPreferences?.budget && userPreferences.budget !== 'no-limit'
-              ? `${userPreferences.budget} ($0-${userPreferences.budget === 'budget' ? '10' : userPreferences.budget === 'moderate' ? '20' : '35'})`
-              : 'No Limit'}
+            💰 <strong>Budget:</strong> {budgetLabel(safeMenu?.costPreference)}
           </div>
-          {userAllergies.length > 0 && (
+          {safeMenu?.dietaryRestrictions && (
             <div className="quiz-info-item allergen-info">
-              ✅ <strong>Safe from:</strong> {userAllergies.join(', ')}
+              ✅ <strong>Safe from:</strong> {safeMenu.dietaryRestrictions}
+              {safeMenu.hiddenForAllergens > 0 && ` (${safeMenu.hiddenForAllergens} dishes hidden)`}
             </div>
           )}
           {availableFoods.length > 0 && (
