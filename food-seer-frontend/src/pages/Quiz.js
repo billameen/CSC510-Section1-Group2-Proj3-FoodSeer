@@ -92,24 +92,24 @@ const Quiz = () => {
       try {
         const user = await getCurrentUser();
         setCurrentUserId(user.id);
-        setUserPreferences(user.preferences);
-        
-        // Extract user's allergies
-        let allergies = [];
-        if (user.preferences?.dietaryRestrictions) {
-          try {
-            allergies = typeof user.preferences.dietaryRestrictions === 'string'
-              ? JSON.parse(user.preferences.dietaryRestrictions)
-              : user.preferences.dietaryRestrictions;
-          } catch {
-            allergies = [];
-          }
-        }
-        setUserAllergies(allergies);
-        
+
+        // /api/users/me returns costPreference and dietaryRestrictions at the
+        // top level; dietaryRestrictions is a comma-separated string such as
+        // "PEANUTS, MILK". (This used to read user.preferences, which never
+        // existed, so none of the filters below ever ran.)
+        const preferences = {
+          budget: user.costPreference || null,
+          dietaryRestrictions: (user.dietaryRestrictions || '')
+            .split(',')
+            .map((restriction) => restriction.trim())
+            .filter((restriction) => restriction.length > 0),
+        };
+        setUserPreferences(preferences);
+        setUserAllergies(preferences.dietaryRestrictions);
+
         const foods = await getAllFoods();
         // Filter by budget and allergies - CRITICAL: only safe foods
-        const filtered = filterFoodsByPreferences(foods, user.preferences);
+        const filtered = filterFoodsByPreferences(foods, preferences);
         setAvailableFoods(filtered);
 
         // Load user-specific quiz state
@@ -160,27 +160,17 @@ const Quiz = () => {
       filtered = filtered.filter(food => food.price <= maxPrice);
     }
 
-    // Filter by dietary restrictions (allergies)
-    if (preferences.dietaryRestrictions) {
-      let allergies = [];
-      try {
-        allergies = typeof preferences.dietaryRestrictions === 'string'
-          ? JSON.parse(preferences.dietaryRestrictions)
-          : preferences.dietaryRestrictions;
-      } catch {
-        allergies = [];
-      }
-
-      if (allergies.length > 0) {
-        filtered = filtered.filter(food => {
-          const foodAllergies = food.allergies || [];
-          return !allergies.some(allergy => 
-            foodAllergies.some(foodAllergy => 
-              foodAllergy.toLowerCase() === allergy.toLowerCase()
-            )
-          );
-        });
-      }
+    // Filter by dietary restrictions (allergies), already split into a list
+    const allergies = preferences.dietaryRestrictions || [];
+    if (allergies.length > 0) {
+      filtered = filtered.filter(food => {
+        const foodAllergies = food.allergies || [];
+        return !allergies.some(allergy =>
+          foodAllergies.some(foodAllergy =>
+            foodAllergy.toLowerCase() === allergy.toLowerCase()
+          )
+        );
+      });
     }
 
     return filtered;
@@ -459,7 +449,7 @@ const Quiz = () => {
       <div className="quiz-footer">
         <div className="quiz-info-box">
           <div className="quiz-info-item">
-            💰 <strong>Budget:</strong> {userPreferences?.budget 
+            💰 <strong>Budget:</strong> {userPreferences?.budget && userPreferences.budget !== 'no-limit'
               ? `${userPreferences.budget} ($0-${userPreferences.budget === 'budget' ? '10' : userPreferences.budget === 'moderate' ? '20' : '35'})`
               : 'No Limit'}
           </div>
