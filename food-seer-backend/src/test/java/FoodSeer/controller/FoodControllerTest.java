@@ -321,6 +321,22 @@ public class FoodControllerTest {
         assertTrue(menu.get("hiddenOverBudget").asInt() > 0);
     }
 
+    /** Personal Diet's list leaves out the same dishes as the safe menu (#19). */
+    @Test
+    @WithMockUser(username = "vegan_dieter", roles = "CUSTOMER")
+    void testWithinCalorieBudget_peanutsAndVegan_hidesTheSameDishesAsTheSafeMenu() throws Exception {
+        dataInitializer.onApplicationReady();
+        saveCustomer("vegan_dieter", "peanuts, vegan", null);
+
+        final String body = mvc.perform(get("/api/foods/withinCalorieBudget")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        final JsonNode recommendation = objectMapper.readTree(body);
+
+        assertFalse(recommendation.get("budgetApplied").asBoolean(), "no goal saved");
+        assertEquals(names(getSafeMenu()), names(recommendation));
+        assertEquals(18, recommendation.get("excludedForAllergens").asInt());
+    }
+
     @Test
     void testSafeMenu_unauthenticated_returns401() throws Exception {
         mvc.perform(get("/api/foods/safe")).andExpect(status().isUnauthorized());

@@ -15,6 +15,20 @@ export const ALLERGEN_SUGGESTIONS = [
   'Sulfites',
 ];
 
+// Diets a customer can save next to their allergies. The backend expands each
+// one into the allergens it rules out (VEGAN: meat, poultry, fish, shellfish,
+// milk and eggs; VEGETARIAN: the meats and fish), so the pages only offer them.
+// They are not in the shared allergen list, so staff can't tag a dish with one.
+export const DIET_OPTIONS = ['VEGAN', 'VEGETARIAN'];
+
+// Splits a saved "PEANUTS, VEGAN" string into the upper-case list the
+// checkboxes use. Display only: the backend decides what is safe.
+export const parseSavedRestrictions = (saved) =>
+  (saved || '')
+    .split(',')
+    .map((item) => item.trim().toUpperCase())
+    .filter((item) => item.length > 0);
+
 // Formats a backend date-time such as "2026-10-12T11:00:00" for display.
 export const formatDateTime = (value) => {
   if (!value) {
