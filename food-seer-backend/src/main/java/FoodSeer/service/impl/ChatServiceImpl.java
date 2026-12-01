@@ -2,7 +2,11 @@ package FoodSeer.service.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -50,12 +54,28 @@ public class ChatServiceImpl implements ChatService {
     public static final int MAX_MESSAGE_LENGTH = 1000;
 
     /** Reply used when the model suggested dishes but wrote no text. */
+    /** Shortest word of a dish name that counts as asking for that dish ("sushi", "salmon"). */
+    static final int MIN_ASKED_WORD = 4;
+
+    /** Most dish names an allergy note lists before "and N more". */
+    static final int MAX_NOTE_NAMES = 3;
+
+    /** Most allergens an allergy note names. */
+    static final int MAX_NOTE_ALLERGENS = 3;
+
     static final String DEFAULT_SUGGESTION_REPLY = "Here's what I'd suggest.";
 
     /** Reply used when the model wrote nothing usable. */
     static final String EMPTY_REPLY = "Sorry, I didn't catch that. Could you ask again?";
 
     /** Replaces a reply that names a dish the customer is allergic to. */
+    /** Shown under the allergy note when safe dishes are suggested instead. */
+    static final String INSTEAD_REPLY = "Here are some safe options from the menu instead.";
+
+    /** Shown under the allergy note when nothing safe was suggested. */
+    static final String NOTHING_INSTEAD_REPLY = "I couldn't find a safe alternative on the menu right now. "
+            + "Try asking for something else.";
+
     static final String UNSAFE_REPLY_WITH_OPTIONS = "Here are some options that fit your allergy list.";
 
     /** Replaces a reply that names a dish the customer is allergic to, when nothing safe is left. */
@@ -172,12 +192,288 @@ public class ChatServiceImpl implements ChatService {
             }
         }
 
+        final List<Food> safeForCustomer = new ArrayList<>(menu);
+        safeForCustomer.removeAll(unsafeForCustomer);
+        final List<Food> safeInStock = new ArrayList<>();
+        for (final Food food : safeForCustomer) {
+            if (MenuSafety.isInStock(food)) {
+                safeInStock.add(food);
+            }
+        }
+
+        // Only a JSON answer's text can steer the cards; free text never becomes cards.
+        final List<Food> shown = cardsFor(parsed.structured() ? parsed.reply() : null, result.safeFoods(),
+                safeInStock);
         final List<ChatFoodDto> cards = new ArrayList<>();
-        for (final Food food : result.safeFoods()) {
+        for (final Food food : shown) {
             cards.add(ChatFoodDto.of(food));
         }
-        return new ChatResponseDto(replyText(parsed.reply(), result.safeFoods(), unsafeForCustomer), cards,
-                ChatSafetyFilter.noticeFor(result));
+
+        // The customer asked for a dish their allergies rule out: say so in the server's words.
+        final String allergyNote = explainRuledOut(message, unsafeForCustomer, safeForCustomer, restrictions);
+        final String text = allergyNote == null ? replyText(parsed.reply(), shown, unsafeForCustomer)
+                : shown.isEmpty() ? NOTHING_INSTEAD_REPLY : INSTEAD_REPLY;
+
+        return new ChatResponseDto(text, cards, ChatSafetyFilter.noticeFor(result),
+                prefilterMenu ? hiddenNames(unsafeForCustomer) : List.of(), allergyNote);
+    }
+
+    /**
+     * Picks the cards. When the reply names dishes that are safe and in stock,
+     * the cards are those dishes, in the order the reply names them, so the
+     * text and the cards always agree even when a small model puts the wrong
+     * ids in its answer. Otherwise the cards are the model's ids after the
+     * safety filter. Either way every card is safe and in stock.
+     *
+     * @param reply
+     *            the model's reply text
+     * @param filtered
+     *            the model's ids after the safety filter
+     * @param safeInStock
+     *            every dish this customer may be offered
+     * @return at most {@link ChatSafetyFilter#MAX_SUGGESTIONS} dishes
+     */
+    static List<Food> cardsFor(final String reply, final List<Food> filtered, final List<Food> safeInStock) {
+        if (reply == null || reply.isBlank()) {
+            return filtered;
+        }
+        final TreeMap<Integer, Food> named = new TreeMap<>();
+        for (final Food food : safeInStock) {
+            final int at = firstMention(reply, food.getFoodName());
+            if (at >= 0) {
+                named.putIfAbsent(at, food);
+            }
+        }
+        if (named.isEmpty()) {
+            return filtered;
+        }
+        return new ArrayList<>(named.values()).subList(0, Math.min(ChatSafetyFilter.MAX_SUGGESTIONS, named.size()));
+    }
+
+    /**
+     * Explains, in the server's words, why what the customer asked for was
+     * left out: an allergen they named ("I want beef" when beef is on their
+     * list) or a dish their allergies rule out ("i want sushi").
+     *
+     * @param message
+     *            what the customer typed
+     * @param unsafe
+     *            menu dishes with an allergen on the customer's list
+     * @param safe
+     *            the other menu dishes
+     * @param restrictions
+     *            the customer's saved restrictions
+     * @return the explanation, or null if the request touches nothing ruled out
+     */
+    public static String explainRuledOut(final String message, final List<Food> unsafe, final List<Food> safe,
+            final String restrictions) {
+        final List<String> sentences = new ArrayList<>();
+        final List<String> allergens = askedForAllergens(message, unsafe, restrictions);
+        final List<Food> covered = new ArrayList<>();
+        if (!allergens.isEmpty()) {
+            for (final Food dish : unsafe) {
+                if (hasAnyTag(dish, allergens)) {
+                    covered.add(dish);
+                }
+            }
+            sentences.add(allergenNote(allergens, covered));
+        }
+        final List<Food> dishes = new ArrayList<>(askedForButUnsafe(message, unsafe, safe));
+        dishes.removeAll(covered);
+        if (!dishes.isEmpty()) {
+            sentences.add(allergyNote(dishes, restrictions));
+        }
+        return sentences.isEmpty() ? null : String.join(" ", sentences);
+    }
+
+    /**
+     * Finds the allergens on the customer's list that their message names
+     * ("beef", "peanut butter", "tree nuts"), counting only allergens some
+     * menu dish carries.
+     *
+     * @param message
+     *            what the customer typed
+     * @param unsafe
+     *            menu dishes with an allergen on the customer's list
+     * @param restrictions
+     *            the customer's saved restrictions
+     * @return the named allergens as the menu tags them, lower case, in menu order
+     */
+    public static List<String> askedForAllergens(final String message, final List<Food> unsafe,
+            final String restrictions) {
+        final LinkedHashSet<String> found = new LinkedHashSet<>();
+        for (final Food dish : unsafe) {
+            if (dish.getAllergies() == null) {
+                continue;
+            }
+            for (final String tag : dish.getAllergies()) {
+                if (tag == null || tag.isBlank()) {
+                    continue;
+                }
+                final String term = tag.trim().toLowerCase(Locale.ROOT);
+                if ((mentions(message, term) || mentions(message, term.replace('-', ' ')))
+                        && !MenuSafety.tagsSafeFor(List.of(tag), restrictions)) {
+                    found.add(term);
+                }
+            }
+        }
+        return new ArrayList<>(found);
+    }
+
+    /**
+     * "Beef is on your allergy list, so I left out Burrito, Ribeye and Steak."
+     *
+     * @param allergens
+     *            the allergens the customer named, lower case
+     * @param dishes
+     *            the menu dishes that carry them
+     * @return the sentence
+     */
+    static String allergenNote(final List<String> allergens, final List<Food> dishes) {
+        final List<String> shownTerms = allergens.subList(0, Math.min(MAX_NOTE_ALLERGENS, allergens.size()));
+        final String terms = joinWords(shownTerms);
+        final boolean plural = shownTerms.size() > 1 || looksPlural(shownTerms.get(0));
+        final String sentence = Character.toUpperCase(terms.charAt(0)) + terms.substring(1)
+                + (plural ? " are" : " is") + " on your allergy list, so I left out ";
+        final List<String> names = new ArrayList<>();
+        for (final Food dish : dishes) {
+            names.add(titleCase(dish.getFoodName()));
+        }
+        if (names.isEmpty()) {
+            return sentence + "every dish with " + (plural ? "them." : "it.");
+        }
+        final List<String> shownNames = names.size() > MAX_NOTE_NAMES
+                ? List.of(String.join(", ", names.subList(0, MAX_NOTE_NAMES)),
+                        (names.size() - MAX_NOTE_NAMES) + " more")
+                : names;
+        return sentence + joinWords(shownNames) + ".";
+    }
+
+    private static boolean hasAnyTag(final Food dish, final List<String> allergens) {
+        if (dish.getAllergies() == null) {
+            return false;
+        }
+        for (final String tag : dish.getAllergies()) {
+            if (tag != null && allergens.contains(tag.trim().toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Finds the dishes the customer asked for that their allergies rule out:
+     * dishes named in full ("salmon"), or by a word no safe dish shares
+     * ("sushi" when every sushi dish has fish; not "salad" when a garden salad
+     * is safe).
+     *
+     * @param message
+     *            what the customer typed
+     * @param unsafe
+     *            menu dishes with an allergen on the customer's list
+     * @param safe
+     *            the other menu dishes
+     * @return the matching unsafe dishes, in menu order
+     */
+    public static List<Food> askedForButUnsafe(final String message, final List<Food> unsafe, final List<Food> safe) {
+        final List<Food> asked = new ArrayList<>();
+        for (final Food dish : unsafe) {
+            final String name = dish.getFoodName();
+            if (name == null || name.isBlank()) {
+                continue;
+            }
+            boolean matched = mentions(message, name);
+            for (final String word : name.trim().split("\\s+")) {
+                if (matched) {
+                    break;
+                }
+                matched = word.length() >= MIN_ASKED_WORD && mentions(message, word)
+                        && safe.stream().noneMatch(s -> s.getFoodName() != null && mentions(s.getFoodName(), word));
+            }
+            if (matched) {
+                asked.add(dish);
+            }
+        }
+        return asked;
+    }
+
+    /**
+     * Explains, in the server's own words, why dishes the customer asked for
+     * were left out: "Sushi Roll and Sushi Platter contain fish, which is on
+     * your allergy list, so I left them out."
+     *
+     * @param dishes
+     *            the dishes the customer asked for that are unsafe for them
+     * @param restrictions
+     *            the customer's saved restrictions
+     * @return the sentence
+     */
+    public static String allergyNote(final List<Food> dishes, final String restrictions) {
+        final List<String> names = new ArrayList<>();
+        final LinkedHashSet<String> allergens = new LinkedHashSet<>();
+        for (final Food dish : dishes) {
+            names.add(titleCase(dish.getFoodName()));
+            if (dish.getAllergies() != null) {
+                for (final String tag : dish.getAllergies()) {
+                    if (tag != null && !tag.isBlank()
+                            && !MenuSafety.tagsSafeFor(List.of(tag), restrictions)) {
+                        allergens.add(tag.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+        }
+        final List<String> shownNames = names.size() > MAX_NOTE_NAMES
+                ? List.of(String.join(", ", names.subList(0, MAX_NOTE_NAMES)),
+                        (names.size() - MAX_NOTE_NAMES) + " more")
+                : names;
+        final boolean one = dishes.size() == 1 && !looksPlural(dishes.get(0).getFoodName());
+        final List<String> tags = new ArrayList<>(allergens);
+        final String what = tags.isEmpty() ? "something on your allergy list"
+                : joinWords(tags.subList(0, Math.min(MAX_NOTE_ALLERGENS, tags.size())))
+                        + (tags.size() == 1 ? ", which is" : ", which are") + " on your allergy list";
+        return joinWords(shownNames) + (one ? " contains " : " contain ") + what + ", so I left "
+                + (one ? "it" : "them") + " out.";
+    }
+
+    /** "Cookies" reads as plural ("Cookies contain"), "Hummus" and "Ribeye" don't. */
+    private static boolean looksPlural(final String name) {
+        final String n = name.trim().toLowerCase(Locale.ROOT);
+        return n.endsWith("s") && !n.endsWith("ss") && !n.endsWith("us");
+    }
+
+    private static String joinWords(final List<String> words) {
+        if (words.size() == 1) {
+            return words.get(0);
+        }
+        return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.get(words.size() - 1);
+    }
+
+    private static String titleCase(final String name) {
+        final StringBuilder out = new StringBuilder();
+        boolean start = true;
+        for (final char c : name.trim().toCharArray()) {
+            out.append(start ? Character.toUpperCase(c) : Character.toLowerCase(c));
+            start = !Character.isLetterOrDigit(c);
+        }
+        return out.toString();
+    }
+
+    /**
+     * Names the dishes kept from the model because of the customer's
+     * allergies, so the page can show what was hidden and why.
+     *
+     * @param unsafeForCustomer
+     *            every active menu dish with an allergen on the customer's list
+     * @return their names, sorted, without duplicates
+     */
+    static List<String> hiddenNames(final List<Food> unsafeForCustomer) {
+        final TreeSet<String> names = new TreeSet<>();
+        for (final Food food : unsafeForCustomer) {
+            if (food.getFoodName() != null && !food.getFoodName().isBlank()) {
+                names.add(food.getFoodName().trim());
+            }
+        }
+        return List.copyOf(names);
     }
 
     /**
@@ -212,12 +508,23 @@ public class ChatServiceImpl implements ChatService {
      * and a plural "s" ("cookie" names COOKIES).
      */
     public static boolean mentions(final String text, final String dishName) {
-        if (dishName == null || dishName.isBlank()) {
-            return false;
+        return firstMention(text, dishName) >= 0;
+    }
+
+    /**
+     * Where the text first names the dish, by the same rule as
+     * {@link #mentions}.
+     *
+     * @return the index, or -1 if the text doesn't name it
+     */
+    static int firstMention(final String text, final String dishName) {
+        if (text == null || dishName == null || dishName.isBlank()) {
+            return -1;
         }
         final String name = dishName.trim().toLowerCase(Locale.ROOT);
         final String stem = name.endsWith("s") && name.length() > 3 ? name.substring(0, name.length() - 1) : name;
         final String pattern = "(?<![\\p{L}\\p{N}])" + Pattern.quote(stem) + "s?(?![\\p{L}\\p{N}])";
-        return Pattern.compile(pattern).matcher(text.toLowerCase(Locale.ROOT)).find();
+        final Matcher m = Pattern.compile(pattern).matcher(text.toLowerCase(Locale.ROOT));
+        return m.find() ? m.start() : -1;
     }
 }

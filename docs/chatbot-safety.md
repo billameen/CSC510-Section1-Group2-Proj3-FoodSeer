@@ -46,10 +46,30 @@ plainly when the model is down.
    (for example the model wrote "Try the cookies!" as plain text), it is
    replaced with a neutral sentence, so the words never recommend what the
    cards would block.
+9. **Make the cards match the words.** Small models sometimes write one
+   dish and put another's id in `foodIds`. When a JSON answer's text names
+   dishes that are safe and in stock, the cards are those dishes, in the order
+   the text names them; otherwise the cards are the filtered ids. Plain-text
+   answers still never become cards.
+10. **Explain what the allergies rule out.** If the customer names an
+    allergen on their list ("I want beef", "a peanut butter sandwich") or a
+    dish that has one ("salmon", or "sushi" when every sushi dish has fish),
+    the server writes the explanation itself: "Beef is on your allergy list,
+    so I left out Burrito, Steak and Ribeye." or "Sushi Roll and Sushi Platter
+    contain fish, which is on your allergy list, so I left them out." The
+    reply then becomes "Here are some safe options from the menu instead." A
+    word a safe dish shares ("salad" when the garden salad is safe) doesn't
+    count, so ordinary requests aren't refused. Allergens are matched by the
+    menu's tag words, so "milkshake" is not read as milk.
 
 Steps 3 and 7 both apply the allergy check. Step 3 keeps the model from
 seeing unsafe dishes at all; step 7 is the guarantee, because a model can
 always invent an id or repeat one from the conversation.
+
+Because step 3 already hides unsafe dishes, step 7's notice is rare with a
+real model. So the response also lists the dishes step 3 hid, and the page
+shows them under each reply. The customer sees what was kept from them and
+why, not only the rare drop after the fact.
 
 ## API
 
@@ -62,6 +82,8 @@ always invent an id or repeat one from the conversation.
 | response `message` | Always present |
 | response `foods` | Dish cards (`id`, `foodName`, `price`, `calories`, `allergies`), already checked |
 | response `notice` | Set only when suggestions were left out |
+| response `allergyNote` | Set when the customer asked for a dish their allergies rule out; written by the server, never the model |
+| response `hiddenForAllergies` | Names of the dishes kept from the model because of the customer's allergies; the page shows them under the reply ("Hidden for your allergies: Cookies and Granola Bar"). Empty when nothing was hidden |
 
 | Status | When |
 | :- | :- |

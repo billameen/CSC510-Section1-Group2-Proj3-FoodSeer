@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Chatbot, {
+  hiddenDishesText,
   historyFor,
   SLOW_AFTER_MS,
   UNAVAILABLE_MESSAGE,
@@ -104,6 +105,56 @@ describe('Chatbot', () => {
       .toBeInTheDocument();
   });
 
+  test('names the dishes hidden for the allergies under the reply', async () => {
+    sendChatMessage.mockResolvedValue({
+      message: 'Try the salad.',
+      foods: [SALAD],
+      notice: null,
+      hiddenForAllergies: ['COOKIES', 'GRANOLA BAR'],
+    });
+    renderPage();
+    await screen.findByText(/I'm FoodSeer/);
+
+    await ask('something sweet');
+
+    expect(await screen.findByText('Hidden for your allergies: Cookies and Granola Bar')).toBeInTheDocument();
+  });
+
+  test('explains when the dish asked for is ruled out by the allergies', async () => {
+    sendChatMessage.mockResolvedValue({
+      message: 'Here are some safe options from the menu instead.',
+      foods: [SALAD],
+      notice: null,
+      hiddenForAllergies: ['SALMON', 'SUSHI ROLL'],
+      allergyNote: 'Sushi Roll contains fish, which is on your allergy list, so I left it out.',
+    });
+    renderPage();
+    await screen.findByText(/I'm FoodSeer/);
+
+    await ask('i want sushi');
+
+    expect(await screen.findByText('Sushi Roll contains fish, which is on your allergy list, so I left it out.'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Here are some safe options from the menu instead.')).toBeInTheDocument();
+  });
+
+  test('no hidden line when nothing was hidden', async () => {
+    sendChatMessage.mockResolvedValue({ message: 'Try the salad.', foods: [SALAD], notice: null, hiddenForAllergies: [] });
+    renderPage();
+    await screen.findByText(/I'm FoodSeer/);
+
+    await ask('lunch');
+
+    await screen.findByText('Try the salad.');
+    expect(screen.queryByText(/Hidden for your allergies/)).not.toBeInTheDocument();
+  });
+
+  test('a long hidden list is shortened', () => {
+    expect(hiddenDishesText(['COOKIES'])).toBe('Cookies');
+    expect(hiddenDishesText(['A', 'B', 'C', 'D', 'E', 'F'])).toBe('A, B, C, D and 2 more');
+    expect(hiddenDishesText(['CHOCOLATE CAKE', 'ICE CREAM', 'PIZZA SLICE'])).toBe('Chocolate Cake, Ice Cream and Pizza Slice');
+  });
+
   test('a follow-up question sends the earlier turns as history', async () => {
     sendChatMessage
       .mockResolvedValueOnce({ message: 'Try the steak.', foods: [STEAK], notice: null })
@@ -166,7 +217,7 @@ describe('Chatbot', () => {
       const saved = JSON.parse(localStorage.getItem('chatbotState_v2_7'));
       expect(saved.version).toBe(2);
       expect(saved.messages[saved.messages.length - 1]).toEqual(
-        { role: 'assistant', content: 'Salad!', foods: [SALAD], notice: null }
+        { role: 'assistant', content: 'Salad!', foods: [SALAD], notice: null, hiddenForAllergies: [], allergyNote: null }
       );
     });
   });

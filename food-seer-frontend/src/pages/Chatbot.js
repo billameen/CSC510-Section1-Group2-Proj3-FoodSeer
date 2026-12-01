@@ -33,6 +33,17 @@ export const errorMessageFor = (err) => {
  * The turns the backend should see: the customer's messages and the
  * assistant's real replies, without error messages.
  */
+// Dishes the server kept from the model because of the customer's allergies,
+// as one short line: "Cookies, Granola Bar and 3 more".
+export const HIDDEN_NAMES_SHOWN = 4;
+export const hiddenDishesText = (names) => {
+  const pretty = names.map((n) => n.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase()));
+  if (pretty.length <= HIDDEN_NAMES_SHOWN) {
+    return pretty.length === 1 ? pretty[0] : `${pretty.slice(0, -1).join(', ')} and ${pretty[pretty.length - 1]}`;
+  }
+  return `${pretty.slice(0, HIDDEN_NAMES_SHOWN).join(', ')} and ${pretty.length - HIDDEN_NAMES_SHOWN} more`;
+};
+
 export const historyFor = (messages) =>
   messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.error && m.content)
@@ -121,6 +132,8 @@ const Chatbot = () => {
           content: reply.message,
           foods: Array.isArray(reply.foods) ? reply.foods : [],
           notice: reply.notice || null,
+          hiddenForAllergies: Array.isArray(reply.hiddenForAllergies) ? reply.hiddenForAllergies : [],
+          allergyNote: reply.allergyNote || null,
         },
       ]);
     } catch (err) {
@@ -196,8 +209,14 @@ const Chatbot = () => {
                 {msg.role === 'user' ? '👤' : '🤖'}
               </div>
               <div className="message-content">
+                {msg.allergyNote && <p className="chat-allergy-note">{msg.allergyNote}</p>}
                 {msg.content}
                 {msg.notice && <p className="chat-notice">{msg.notice}</p>}
+                {msg.hiddenForAllergies?.length > 0 && (
+                  <p className="chat-hidden" title={msg.hiddenForAllergies.join(', ')}>
+                    Hidden for your allergies: {hiddenDishesText(msg.hiddenForAllergies)}
+                  </p>
+                )}
               </div>
             </div>
             {msg.foods?.map(renderFoodCard)}
