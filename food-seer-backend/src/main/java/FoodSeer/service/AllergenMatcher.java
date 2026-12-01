@@ -28,10 +28,13 @@ import java.util.Set;
  * <li>"fish" and "shellfish" never match each other, even though one word
  * contains the other.</li>
  * <li>A customer's "vegan" covers milk, egg, meat, poultry, fish and
- * shellfish, and "vegetarian" covers meat, poultry, fish and shellfish.
- * Diets are expanded only on the customer's side: a diet says what a person
- * avoids, never what a dish contains, so a dish tagged "VEGAN" is not hidden
- * from a vegan or from someone who avoids milk.</li>
+ * shellfish, "vegetarian" covers meat, poultry, fish and shellfish, and
+ * "celiac" (or "coeliac") covers gluten. Diets and conditions are expanded
+ * only on the customer's side: they say what a person avoids, never what a
+ * dish contains, so a dish tagged "VEGAN" or "CELIAC-FRIENDLY" is not hidden
+ * from a vegan, a celiac, or someone who avoids milk or gluten.</li>
+ * <li>"seafood" covers every fish and shellfish, on a customer and on a
+ * dish.</li>
  * </ul>
  * When a term is not in the tables below, it matches only itself after
  * normalization. The tables lean toward matching too much, because a missed
@@ -52,8 +55,9 @@ public final class AllergenMatcher {
     private static final Map<String, Set<String>> GROUPS = new HashMap<>();
 
     /**
-     * For diets a customer may list, every substance the diet rules out. Used
-     * only for the customer's restrictions, never for food tags or incidents.
+     * For diets and conditions a customer may list, every substance they rule
+     * out. Used only for the customer's restrictions, never for food tags or
+     * incidents.
      */
     private static final Map<String, Set<String>> DIETS = new HashMap<>();
 
@@ -104,6 +108,7 @@ public final class AllergenMatcher {
         addGroup("SHELLFISH", "CRUSTACEAN", "MOLLUSK");
         addGroup("FISH", "SALMON", "TUNA", "COD", "ANCHOVY", "TROUT", "TILAPIA", "HALIBUT", "HADDOCK", "SARDINE",
                 "MACKEREL", "BASS", "SNAPPER");
+        addGroup("SEAFOOD", "FISH", "SHELLFISH");
         addGroup("GLUTEN", "WHEAT", "BARLEY", "RYE");
         addGroup("POULTRY", "CHICKEN", "TURKEY", "DUCK");
         addGroup("MEAT", "BEEF", "PORK", "LAMB", "POULTRY");
@@ -111,6 +116,9 @@ public final class AllergenMatcher {
         // Diets, listed so that a diet is defined after the diets it contains.
         addDiet("VEGETARIAN", "MEAT", "POULTRY", "FISH", "SHELLFISH");
         addDiet("VEGAN", "VEGETARIAN", "MILK", "EGG");
+        // Conditions work like diets: they describe the customer, not a dish.
+        addDiet("CELIAC", "GLUTEN");
+        addDiet("COELIAC", "GLUTEN");
     }
 
     /** Utility class, not meant to be created. */
