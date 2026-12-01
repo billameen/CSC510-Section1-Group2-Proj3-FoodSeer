@@ -43,6 +43,18 @@ plainly when the model is down.
    (for example the model wrote "Try the cookies!" as plain text), it is
    replaced with a neutral sentence, so the words never recommend what the
    cards would block.
+9. **Make the cards match the words.** Small models sometimes write one
+   dish and put another's id in `foodIds`. When a JSON answer's text names
+   dishes that are safe and in stock, the cards are those dishes, in the order
+   the text names them; otherwise the cards are the filtered ids. Plain-text
+   answers still never become cards.
+10. **Explain a dish the allergies rule out.** If the customer asks for a dish
+    that has one of their allergens ("salmon", or "sushi" when every sushi dish
+    has fish), the server writes the explanation itself, for example "Sushi
+    Roll and Sushi Platter contain fish, which is on your allergy list, so I
+    left them out.", and the reply becomes "Here are some safe options from the
+    menu instead." A word a safe dish shares ("salad" when the garden salad is
+    safe) doesn't count, so ordinary requests aren't refused.
 
 Steps 3 and 7 both apply the allergy check. Step 3 keeps the model from
 seeing unsafe dishes at all; step 7 is the guarantee, because a model can
@@ -64,6 +76,7 @@ why, not only the rare drop after the fact.
 | response `message` | Always present |
 | response `foods` | Dish cards (`id`, `foodName`, `price`, `calories`, `allergies`), already checked |
 | response `notice` | Set only when suggestions were left out |
+| response `allergyNote` | Set when the customer asked for a dish their allergies rule out; written by the server, never the model |
 | response `hiddenForAllergies` | Names of the dishes kept from the model because of the customer's allergies; the page shows them under the reply ("Hidden for your allergies: Cookies and Granola Bar"). Empty when nothing was hidden |
 
 | Status | When |

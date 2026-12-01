@@ -120,6 +120,24 @@ describe('Chatbot', () => {
     expect(await screen.findByText('Hidden for your allergies: Cookies and Granola Bar')).toBeInTheDocument();
   });
 
+  test('explains when the dish asked for is ruled out by the allergies', async () => {
+    sendChatMessage.mockResolvedValue({
+      message: 'Here are some safe options from the menu instead.',
+      foods: [SALAD],
+      notice: null,
+      hiddenForAllergies: ['SALMON', 'SUSHI ROLL'],
+      allergyNote: 'Sushi Roll contains fish, which is on your allergy list, so I left it out.',
+    });
+    renderPage();
+    await screen.findByText(/I'm FoodSeer/);
+
+    await ask('i want sushi');
+
+    expect(await screen.findByText('Sushi Roll contains fish, which is on your allergy list, so I left it out.'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Here are some safe options from the menu instead.')).toBeInTheDocument();
+  });
+
   test('no hidden line when nothing was hidden', async () => {
     sendChatMessage.mockResolvedValue({ message: 'Try the salad.', foods: [SALAD], notice: null, hiddenForAllergies: [] });
     renderPage();
@@ -199,7 +217,7 @@ describe('Chatbot', () => {
       const saved = JSON.parse(localStorage.getItem('chatbotState_v2_7'));
       expect(saved.version).toBe(2);
       expect(saved.messages[saved.messages.length - 1]).toEqual(
-        { role: 'assistant', content: 'Salad!', foods: [SALAD], notice: null, hiddenForAllergies: [] }
+        { role: 'assistant', content: 'Salad!', foods: [SALAD], notice: null, hiddenForAllergies: [], allergyNote: null }
       );
     });
   });

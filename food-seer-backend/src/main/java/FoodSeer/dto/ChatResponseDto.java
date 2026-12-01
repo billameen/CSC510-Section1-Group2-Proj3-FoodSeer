@@ -39,6 +39,13 @@ public class ChatResponseDto {
     private List<String> hiddenForAllergies = List.of();
 
     /**
+     * Set when the customer asked for a dish their allergies rule out, in the
+     * server's own words ("Salmon contains fish, which is on your allergy
+     * list, so I left it out."); null otherwise
+     */
+    private String allergyNote;
+
+    /**
      * Creates an answer with cards and a notice, hiding nothing.
      *
      * @param message
@@ -49,7 +56,7 @@ public class ChatResponseDto {
      *            what was left out, or null
      */
     public ChatResponseDto(final String message, final List<ChatFoodDto> foods, final String notice) {
-        this(message, foods, notice, List.of());
+        this(message, foods, notice, List.of(), null);
     }
 
     /**

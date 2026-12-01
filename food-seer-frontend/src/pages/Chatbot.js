@@ -133,6 +133,7 @@ const Chatbot = () => {
           foods: Array.isArray(reply.foods) ? reply.foods : [],
           notice: reply.notice || null,
           hiddenForAllergies: Array.isArray(reply.hiddenForAllergies) ? reply.hiddenForAllergies : [],
+          allergyNote: reply.allergyNote || null,
         },
       ]);
     } catch (err) {
@@ -208,6 +209,7 @@ const Chatbot = () => {
                 {msg.role === 'user' ? '👤' : '🤖'}
               </div>
               <div className="message-content">
+                {msg.allergyNote && <p className="chat-allergy-note">{msg.allergyNote}</p>}
                 {msg.content}
                 {msg.notice && <p className="chat-notice">{msg.notice}</p>}
                 {msg.hiddenForAllergies?.length > 0 && (

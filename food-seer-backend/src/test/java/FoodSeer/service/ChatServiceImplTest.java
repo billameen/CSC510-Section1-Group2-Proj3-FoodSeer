@@ -141,6 +141,54 @@ class ChatServiceImplTest {
     }
 
     @Test
+    void askingForADishTheAllergiesRuleOutGetsTheServersExplanation() {
+        signedInWith("FISH");
+        modelAnswers("{\"reply\": \"Sounds delicious! How about a Veggie Wrap?\", \"foodIds\": [1]}");
+
+        final ChatResponseDto response = chatService.sendMessage(new ChatRequestDto("i want salmon"));
+
+        assertEquals("Salmon contains fish, which is on your allergy list, so I left it out.",
+                response.getAllergyNote());
+        assertEquals("Here are some safe options from the menu instead.", response.getMessage());
+        assertEquals(List.of(1L), cardIds(response));
+    }
+
+    @Test
+    void aWordOnlyUnsafeDishesShareCountsAsAskingForThem() {
+        final Food roll = food(6, "SUSHI ROLL", 5, 13, "FISH", "SOY");
+        final Food platter = food(7, "SUSHI PLATTER", 5, 32, "FISH", "SHELLFISH");
+        final Food greens = food(8, "GARDEN GREENS", 5, 9);
+        final Food caesar = food(9, "CAESAR GREENS", 5, 11, "FISH", "EGGS");
+
+        assertEquals(List.of(roll, platter), ChatServiceImpl.askedForButUnsafe("i want sushi",
+                List.of(roll, platter, caesar), List.of(greens)));
+        assertEquals(List.of(), ChatServiceImpl.askedForButUnsafe("some greens please",
+                List.of(roll, platter, caesar), List.of(greens)), "a safe dish shares the word, so no note");
+        assertEquals("Sushi Roll and Sushi Platter contain fish, which is on your allergy list, so I left them out.",
+                ChatServiceImpl.allergyNote(List.of(roll, platter), "fish"));
+        assertEquals("Sushi Roll and Sushi Platter contain fish and shellfish, which are on your allergy list, "
+                + "so I left them out.", ChatServiceImpl.allergyNote(List.of(roll, platter), "fish, shellfish"));
+    }
+
+    @Test
+    void cardsFollowTheDishesTheReplyNames() {
+        modelAnswers("{\"reply\": \"Try the tea, or the garden salad.\", \"foodIds\": [4]}");
+
+        final ChatResponseDto response = chatService.sendMessage(new ChatRequestDto("something light"));
+
+        assertEquals(List.of(3L, 1L), cardIds(response), "the reply named tea then salad; the id said steak");
+        assertEquals("Try the tea, or the garden salad.", response.getMessage());
+        assertNull(response.getAllergyNote());
+    }
+
+    @Test
+    void aReplyNamingNoDishKeepsTheModelsCards() {
+        modelAnswers("{\"reply\": \"Here you go.\", \"foodIds\": [4]}");
+
+        assertEquals(List.of(4L), cardIds(chatService.sendMessage(new ChatRequestDto("dinner"))));
+    }
+
+    @Test
     void cardsAreTheModelsIdsAfterTheSafetyFilter() {
         modelAnswers("{\"reply\": \"Try these.\", \"foodIds\": [2, 999, 5, 1, 3]}");
 
@@ -183,7 +231,9 @@ class ChatServiceImplTest {
         final ChatResponseDto response = chatService.sendMessage(new ChatRequestDto("cookies"));
 
         assertTrue(response.getFoods().isEmpty());
-        assertTrue(response.getMessage().startsWith("I couldn't find a dish"), response.getMessage());
+        assertEquals("Cookies contain peanuts, which is on your allergy list, so I left them out.",
+                response.getAllergyNote());
+        assertTrue(response.getMessage().startsWith("I couldn't find a safe alternative"), response.getMessage());
     }
 
     @Test
