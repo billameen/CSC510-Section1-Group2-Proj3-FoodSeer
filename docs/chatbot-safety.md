@@ -37,7 +37,8 @@ plainly when the model is down.
 7. **Check every suggestion** (`ChatSafetyFilter`). An id is kept only if it
    is an active dish, in stock, and none of its tags touch the customer's
    restrictions. The stock and allergy checks are `MenuSafety.isInStock` and
-   `MenuSafety.isSafeFor`, the same rule the meal planner uses. At most 3
+   `MenuSafety.isSafeFor`, the same rule the meal planner and every page that
+   lists food use ([safe-menu.md](safe-menu.md)). At most 3
    cards are shown. If anything was removed, the
    response carries a `notice`, for example "I left out 1 suggestion that
    contains something on your allergy list."
