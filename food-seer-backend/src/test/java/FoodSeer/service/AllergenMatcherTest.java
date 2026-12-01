@@ -347,4 +347,105 @@ public class AllergenMatcherTest {
         assertTrue(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("FREE RANGE EGGS"), "egg"),
                 "'Free range eggs' are eggs. Treating FREE as negation here would hide a real allergen.");
     }
+
+    // Diets (VEGAN, VEGETARIAN), expanded only on the customer's side
+
+    @Test
+    public void testVeganRulesOutEveryAnimalProduct() {
+        for (final String tag : Arrays.asList("MILK", "DAIRY", "LACTOSE", "EGGS", "MEAT", "BEEF", "PORK", "POULTRY",
+                "CHICKEN", "FISH", "SALMON", "SHELLFISH", "SHRIMP", "LOBSTER")) {
+            assertTrue(AllergenMatcher.restrictionsAffectedBy("VEGAN", tag), "vegan should rule out " + tag);
+        }
+    }
+
+    @Test
+    public void testVeganDoesNotRuleOutPlants() {
+        for (final String tag : Arrays.asList("PEANUTS", "TREE-NUTS", "SOY", "WHEAT", "GLUTEN", "SESAME", "CORN",
+                "MUSTARD", "CAFFEINE")) {
+            assertFalse(AllergenMatcher.restrictionsAffectedBy("VEGAN", tag), "vegan should allow " + tag);
+        }
+    }
+
+    @Test
+    public void testVegetarianRulesOutMeatAndSeafoodOnly() {
+        for (final String tag : Arrays.asList("MEAT", "BEEF", "PORK", "POULTRY", "TURKEY", "FISH", "TUNA",
+                "SHELLFISH", "CRAB")) {
+            assertTrue(AllergenMatcher.restrictionsAffectedBy("VEGETARIAN", tag), "vegetarian should rule out " + tag);
+        }
+        for (final String tag : Arrays.asList("MILK", "DAIRY", "EGGS", "PEANUTS")) {
+            assertFalse(AllergenMatcher.restrictionsAffectedBy("VEGETARIAN", tag), "vegetarian should allow " + tag);
+        }
+    }
+
+    @Test
+    public void testDietsAreRecognizedInFreeText() {
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("vegan", "MILK"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("Vegans", "EGGS"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("strict vegan", "MILK"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("vegetarian diet", "BEEF"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("peanuts, vegan", "MILK"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("peanuts, vegan", "PEANUTS"));
+    }
+
+    @Test
+    public void testADietIsNotSomethingADishContains() {
+        // A dish tagged VEGAN is safe for a vegan, and for someone who avoids milk.
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("VEGAN", "VEGAN"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("MILK", "VEGAN"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("MEAT", "VEGETARIAN"));
+        // And a food tagged VEGAN does not declare milk in a trace-back.
+        assertFalse(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("VEGAN"), "milk"));
+    }
+
+    @Test
+    public void testOtherRestrictionsAreUnchangedByDiets() {
+        assertEquals(AllergenMatcher.atomsOf("PEANUT"), AllergenMatcher.restrictionAtomsOf("PEANUT"));
+        assertEquals(AllergenMatcher.atomsOf("SOY SAUCE"), AllergenMatcher.restrictionAtomsOf("SOY SAUCE"));
+    }
+
+    // Category words found by the safe menu eval (#22)
+
+    @Test
+    public void testCeliacRulesOutGluten() {
+        for (final String saved : Arrays.asList("CELIAC", "celiac", "Coeliac", "celiac disease", "peanuts, celiac")) {
+            for (final String tag : Arrays.asList("GLUTEN", "WHEAT", "BARLEY", "RYE")) {
+                assertTrue(AllergenMatcher.restrictionsAffectedBy(saved, tag), "\"" + saved + "\" should rule out " + tag);
+            }
+        }
+    }
+
+    @Test
+    public void testCeliacDoesNotRuleOutOtherAllergens() {
+        for (final String tag : Arrays.asList("MILK", "EGGS", "SOY", "PEANUTS", "FISH", "SESAME", "CORN")) {
+            assertFalse(AllergenMatcher.restrictionsAffectedBy("CELIAC", tag), "celiac should allow " + tag);
+        }
+    }
+
+    @Test
+    public void testCeliacIsNotSomethingADishContains() {
+        // Like a diet, celiac says what a person avoids, never what a dish contains.
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("GLUTEN", "CELIAC-FRIENDLY"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("CELIAC", "CELIAC-FRIENDLY"));
+        assertFalse(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("CELIAC FRIENDLY"), "gluten"));
+    }
+
+    @Test
+    public void testSeafoodCoversFishAndShellfish() {
+        for (final String tag : Arrays.asList("FISH", "SALMON", "SHELLFISH", "SHRIMP", "CLAM")) {
+            assertTrue(AllergenMatcher.restrictionsAffectedBy("seafood", tag), "seafood should rule out " + tag);
+        }
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("no seafood", "LOBSTER"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("seafood", "MILK"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("seafood", "SOY"));
+    }
+
+    @Test
+    public void testASeafoodTagDeclaresFishAndShellfish() {
+        assertTrue(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("SEAFOOD"), "fish"));
+        assertTrue(AllergenMatcher.foodDeclaresAllergen(Arrays.asList("SEAFOOD"), "shrimp"));
+        assertTrue(AllergenMatcher.restrictionsAffectedBy("FISH", "SEAFOOD"));
+        // Fish and shellfish still never match each other.
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("FISH", "SHELLFISH"));
+        assertFalse(AllergenMatcher.restrictionsAffectedBy("SHELLFISH", "FISH"));
+    }
 }

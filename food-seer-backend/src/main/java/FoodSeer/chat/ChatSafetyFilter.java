@@ -11,14 +11,16 @@ import java.util.Map;
 
 import FoodSeer.entity.Food;
 import FoodSeer.service.AllergenMatcher;
+import FoodSeer.service.MenuSafety;
 
 /**
  * The last check before a dish the model suggested reaches the customer.
  *
  * The model's suggestions are never trusted. A suggested id is kept only if it
  * is an active dish on the menu, it is in stock, and none of its allergen tags
- * touch the customer's saved restrictions according to
- * {@link AllergenMatcher}, the same matcher allergy trace-back uses. This is
+ * touch the customer's saved restrictions according to {@link MenuSafety},
+ * the one rule every page that lists food uses (it matches with
+ * {@link AllergenMatcher}, the same matcher allergy trace-back uses). This is
  * what makes the assistant allergy-safe by construction: whatever the model
  * says, an unsafe or made-up dish cannot come back as a card.
  */
@@ -105,9 +107,9 @@ public final class ChatSafetyFilter {
             final DropReason reason;
             if (food == null) {
                 reason = DropReason.NOT_ON_MENU;
-            } else if (!isInStock(food)) {
+            } else if (!MenuSafety.isInStock(food)) {
                 reason = DropReason.OUT_OF_STOCK;
-            } else if (!isSafeFor(food, restrictions)) {
+            } else if (!MenuSafety.isSafeFor(food, restrictions)) {
                 reason = DropReason.ALLERGEN;
             } else {
                 reason = null;
@@ -122,37 +124,6 @@ public final class ChatSafetyFilter {
             }
         }
         return new Result(List.copyOf(safe), Collections.unmodifiableMap(dropped), List.copyOf(blocked));
-    }
-
-    /**
-     * @param food
-     *            a dish
-     * @return true if it is active and at least one is in stock
-     */
-    public static boolean isInStock(final Food food) {
-        return food != null && food.isActive() && food.getAmount() > 0;
-    }
-
-    /**
-     * Checks a dish's allergen tags against a customer's restrictions.
-     *
-     * @param food
-     *            a dish
-     * @param restrictions
-     *            the customer's saved restrictions, such as "PEANUTS, no dairy
-     *            products"; may be null
-     * @return true if no tag on the dish touches any restriction
-     */
-    public static boolean isSafeFor(final Food food, final String restrictions) {
-        if (restrictions == null || restrictions.isBlank() || food.getAllergies() == null) {
-            return true;
-        }
-        for (final String tag : food.getAllergies()) {
-            if (tag != null && !tag.isBlank() && AllergenMatcher.restrictionsAffectedBy(restrictions, tag)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

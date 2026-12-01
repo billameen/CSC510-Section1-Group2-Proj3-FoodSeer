@@ -213,6 +213,19 @@ public class TraceServiceImplTest {
         assertEquals(Arrays.asList("alice"), result.getNotifiedUsernames());
     }
 
+    /** Milestone 1b (#19): a saved diet now counts, so a vegan hears about a milk incident. */
+    @Test
+    public void testMilkIncidentNotifiesVeganButNotVegetarianCustomer() {
+        final Food pizza = food(10, "PIZZA SLICE", "MILK", "DAIRY");
+        final Order veganOrder = order(1, user("alice", "peanuts, vegan"), NOON, pizza);
+        final Order vegetarianOrder = order(2, user("bob", "VEGETARIAN"), NOON, pizza);
+        stubFood(pizza, veganOrder, vegetarianOrder);
+
+        final TraceResult result = restaurantReport("milk", 10L);
+
+        assertEquals(Arrays.asList("alice"), result.getNotifiedUsernames());
+    }
+
     @Test
     public void testCustomerWithNoSavedRestrictionsIsNotNotified() {
         final Food cookie = food(10, "COOKIES", "PEANUTS");

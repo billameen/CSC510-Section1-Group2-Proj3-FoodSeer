@@ -1,11 +1,20 @@
 
-import React, { useState } from 'react';
-import { pantryIngredients } from '../data/pantryRecipes';
+import React, { useState, useEffect } from 'react';
+import { pantryIngredients, pantryRecipes } from '../data/pantryRecipes';
 import { getPantryPairings } from '../data/pantryMatcher';
+import { checkRecipeSafety } from '../services/api';
 
-const PantryPairing = ({ cart, restrictedAllergens = [] }) => {
+// Every recipe's allergen tags by id, for the server to check in one call.
+const TAGS_BY_RECIPE_ID = Object.fromEntries(pantryRecipes.map(recipe => [recipe.id, recipe.allergens]));
+
+const PantryPairing = ({ cart }) => {
   const [selectedIngredients, setSelectedIngredients] = useState([]);
   const [selectedPairings, setSelectedPairings] = useState({});
+  // The recipes the server says this customer must not be offered: null until
+  // it answers. Nothing is shown until then, or if the check fails, so a
+  // recipe is never suggested without being checked.
+  const [unsafeRecipeIds, setUnsafeRecipeIds] = useState(null);
+  const [checkFailed, setCheckFailed] = useState(false);
 
   const toggleIngredient = (ingredient) => {
     setSelectedIngredients(previous =>
@@ -22,7 +31,19 @@ const PantryPairing = ({ cart, restrictedAllergens = [] }) => {
       getPantryPairings(name, [], []).length > 0
     );
 
-  if (eligibleEntrees.length === 0) {
+  const hasEligibleEntree = eligibleEntrees.length > 0;
+
+  // Ask once, the first time the cart has an entree with pairings.
+  useEffect(() => {
+    if (!hasEligibleEntree || unsafeRecipeIds !== null || checkFailed) {
+      return;
+    }
+    checkRecipeSafety(TAGS_BY_RECIPE_ID)
+      .then(setUnsafeRecipeIds)
+      .catch(() => setCheckFailed(true));
+  }, [hasEligibleEntree, unsafeRecipeIds, checkFailed]);
+
+  if (!hasEligibleEntree) {
     return null;
   }
 
@@ -70,11 +91,18 @@ const PantryPairing = ({ cart, restrictedAllergens = [] }) => {
         ))}
       </div>
 
-      {eligibleEntrees.map(entree => {
+      {checkFailed && (
+        <p>We couldn't check these pairings against your allergies, so none are shown right now.</p>
+      )}
+      {!checkFailed && unsafeRecipeIds === null && (
+        <p>Checking pairings against your allergies...</p>
+      )}
+
+      {unsafeRecipeIds !== null && eligibleEntrees.map(entree => {
         const pairings = getPantryPairings(
           entree,
           selectedIngredients,
-          restrictedAllergens
+          unsafeRecipeIds
         );
 
         const selectedId = selectedPairings[entree];

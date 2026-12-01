@@ -171,6 +171,41 @@ class ChatServiceImplTest {
     }
 
     @Test
+    void namingAnAllergenOnTheListIsExplainedToo() {
+        signedInWith("BEEF");
+        modelAnswers("{\"reply\": \"Sorry, there are no beef dishes on our menu.\", \"foodIds\": []}");
+
+        final ChatResponseDto response = chatService.sendMessage(new ChatRequestDto("I want beef"));
+
+        assertEquals("Beef is on your allergy list, so I left out Steak.", response.getAllergyNote());
+        assertTrue(response.getMessage().startsWith("I couldn't find a safe alternative"), response.getMessage());
+    }
+
+    @Test
+    void anAllergenAndADishItCoversGetOneSentence() {
+        modelAnswers("{\"reply\": \"Try the salad.\", \"foodIds\": [1]}");
+
+        final ChatResponseDto response = chatService
+                .sendMessage(new ChatRequestDto("I'm allergic to peanuts but I really want cookies"));
+
+        assertEquals("Peanuts are on your allergy list, so I left out Cookies.", response.getAllergyNote());
+        assertEquals("Here are some safe options from the menu instead.", response.getMessage());
+        assertEquals("Peanuts are on your allergy list, so I left out Cookies.", ChatServiceImpl.explainRuledOut(
+                "a peanut butter sandwich", List.of(COOKIES), List.of(SALAD), "PEANUTS"));
+    }
+
+    @Test
+    void anAllergenNotOnTheListIsNotExplained() {
+        modelAnswers("{\"reply\": \"The steak is great.\", \"foodIds\": [4]}");
+
+        final ChatResponseDto response = chatService.sendMessage(new ChatRequestDto("I want beef"));
+
+        assertNull(response.getAllergyNote(), "beef is fine for a peanut allergy");
+        assertEquals("The steak is great.", response.getMessage());
+        assertEquals(List.of(4L), cardIds(response));
+    }
+
+    @Test
     void cardsFollowTheDishesTheReplyNames() {
         modelAnswers("{\"reply\": \"Try the tea, or the garden salad.\", \"foodIds\": [4]}");
 

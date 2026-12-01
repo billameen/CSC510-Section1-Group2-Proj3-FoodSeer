@@ -1,0 +1,62 @@
+name: Safe Menu Eval
+
+# Runs SafeMenuEval, the M0 claim for Section 1, Group 2's Project 3 work
+# (#22): on every page that lists food for a customer (safe menu, calorie
+# list, pantry pairing, assistant, weekly planner), 0 dishes containing
+# something the customer ruled out, at least 0.95 of the safe dishes kept,
+# and fewer unsafe dishes than the code we inherited. 609 simulated customers
+# on the seed menu and 100 random menus, all from fixed seeds. The report goes
+# to the job summary, and the job fails whenever the claim fails.
+#
+# Like M0 Eval, it runs on pushes to main and development, on pull requests
+# into either, and on demand (Actions tab > Safe Menu Eval > Run workflow).
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+    branches: [main, development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  safe-menu-eval:
+    runs-on: ubuntu-latest
+
+    steps:
+      # The eval reads food-seer-frontend/src/data/pantryRecipes.js, so the
+      # whole repository is checked out.
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Run the safe menu eval
+        working-directory: food-seer-backend
+        # Retry dependency downloads that Maven Central answers with 429/502/503/504.
+        # Only downloads are retried; a failing eval still fails the job once.
+        run: mvn -B -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.serviceUnavailable=429,502,503,504 -Dtest=SafeMenuEval -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Publish the report to the job summary
+        if: always()
+        working-directory: food-seer-backend
+        run: |
+          if [ -f target/safe-menu-eval/safe-menu-report.md ]; then
+            cat target/safe-menu-eval/safe-menu-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No safe menu report was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safe-menu-report
+          path: food-seer-backend/target/safe-menu-eval/

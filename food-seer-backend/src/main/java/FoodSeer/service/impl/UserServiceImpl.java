@@ -3,6 +3,7 @@ package FoodSeer.service.impl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import FoodSeer.constant.BudgetTier;
 import FoodSeer.constant.UserRole;
 import FoodSeer.entity.DriverStats;
 import FoodSeer.exception.ResourceNotFoundException;
@@ -107,10 +108,14 @@ public class UserServiceImpl implements UserService {
     @Override
     // signature extended with a 4th parameter, dailyCalorieGoal
     public User updateUserPreferences(String username, String costPreference, String dietaryRestrictions, Integer dailyCalorieGoal) {
+        // Only the four tiers are stored, always in the same spelling; anything
+        // else is a 400 (IllegalArgumentException) before the user is touched.
+        // Null or blank clears the preference, which means no limit.
+        final BudgetTier tier = BudgetTier.parse(costPreference);
         final Optional<User> u = userRepository.findByUsername(username);
         if (u.isEmpty()) return null;
         final User user = u.get();
-        user.setCostPreference(costPreference);
+        user.setCostPreference(tier == null ? null : tier.value());
         user.setDietaryRestrictions(dietaryRestrictions);
         // Partial update: a request that omits dailyCalorieGoal (null) must not
         // wipe out a previously-set goal, since the existing frontend preferences

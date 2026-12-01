@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getAllergens } from '../services/api';
+import { DIET_OPTIONS } from './allergyOptions';
 
 const DietaryRestrictions = ({ restrictions, onUpdate, onNext, onPrevious, canGoNext, isLastStep }) => {
   const [selectedRestrictions, setSelectedRestrictions] = useState(restrictions);
@@ -14,7 +15,11 @@ const DietaryRestrictions = ({ restrictions, onUpdate, onNext, onPrevious, canGo
 
   useEffect(() => {
     getAllergens()
-      .then(setAllergenOptions)
+      // the diets come first; the backend expands them into allergens
+      .then((allergens) => setAllergenOptions([
+        ...DIET_OPTIONS,
+        ...allergens.filter((allergen) => !DIET_OPTIONS.includes(allergen)),
+      ]))
       .catch((error) => console.error('Error loading allergen list:', error));
   }, []);
 

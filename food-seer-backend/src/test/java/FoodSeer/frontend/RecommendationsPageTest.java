@@ -166,10 +166,10 @@ public class RecommendationsPageTest {
         assertTrue(recommendedText.contains("GARDEN SALAD")); // No dairy or fish
         assertTrue(recommendedText.contains("FRUIT SALAD")); // Naturally allergen-free
 
-        // Should not show items with allergens
-        assertFalse(recommendedText.contains("GRILLED CHEESE")); // Contains dairy
-        assertFalse(recommendedText.contains("SALMON")); // Contains fish
-        assertFalse(recommendedText.contains("YOGURT PARFAIT")); // Contains dairy
+        // Should not show items with allergens (all within the $20 moderate budget)
+        assertFalse(recommendedText.contains("YOGURT")); // Contains milk
+        assertFalse(recommendedText.contains("SUSHI ROLL")); // Contains fish
+        assertFalse(recommendedText.contains("CAESAR SALAD")); // Contains milk and fish
     }
 
 
@@ -239,7 +239,7 @@ public class RecommendationsPageTest {
     @Test
     public void testUserInfoDisplay() {
         registerUserWithPreferences("infouser", "testpass123", "info@test.com",
-            "Premium ($0-$35)", "Peanuts", "Tree Nuts");
+            "Premium (any price)", "Peanuts", "Tree Nuts");
 
         // Verify user info display
         wait.until(ExpectedConditions.presenceOfElementLocated(By.className("user-info-card")));
@@ -249,6 +249,10 @@ public class RecommendationsPageTest {
         assertTrue(userInfo.getText().contains("premium"));
         assertTrue(userInfo.getText().contains("PEANUTS"));
         assertTrue(userInfo.getText().contains("TREE-NUTS"));
+
+        // premium has no price cap, so the $35 LOBSTER is shown (#19)
+        wait.until(d -> !d.findElements(By.className("recommendation-card")).isEmpty());
+        assertTrue(driver.findElement(By.className("recommendations-grid")).getText().contains("LOBSTER"));
     }
 
     /**
@@ -272,12 +276,35 @@ public class RecommendationsPageTest {
         String recommendedText = driver.findElement(By.className("recommendations-grid")).getText();
 
         // Verify foods with any of the allergens are excluded
-        assertFalse(recommendedText.contains("QUICHE")); // Contains eggs and dairy
-        assertFalse(recommendedText.contains("SHRIMP SCAMPI")); // Contains shellfish
-        assertFalse(recommendedText.contains("CHEESE PLATE")); // Contains dairy
+        assertFalse(recommendedText.contains("CHOCOLATE CAKE")); // Contains eggs and milk
+        assertFalse(recommendedText.contains("LOBSTER")); // Contains shellfish
+        assertFalse(recommendedText.contains("PIZZA SLICE")); // Contains milk
 
         // Verify allergen-free foods are included
         assertTrue(recommendedText.contains("GARDEN SALAD")); // No common allergens
         assertTrue(recommendedText.contains("FRUIT SALAD")); // Naturally allergen-free
+    }
+
+    /**
+     * Milestone 1b (#19): a vegan diet is expanded on the server into milk,
+     * eggs, meat, poultry, fish and shellfish, and "Peanuts" also hides the
+     * dishes tagged PEANUTS.
+     */
+    @Test
+    public void testVeganAndPeanutsHideAnimalAndPeanutDishes() {
+        registerUserWithPreferences("veganuser", "testpass123", "vegan@test.com",
+            "No Limit", "Vegan", "Peanuts");
+
+        wait.until(driver -> !driver.findElements(By.className("recommendation-card")).isEmpty());
+        String recommendedText = driver.findElement(By.className("recommendations-grid")).getText();
+
+        assertFalse(recommendedText.contains("YOGURT")); // milk
+        assertFalse(recommendedText.contains("STEAK")); // meat
+        assertFalse(recommendedText.contains("SALMON")); // fish
+        assertFalse(recommendedText.contains("CHICKEN WRAP")); // poultry and milk
+        assertFalse(recommendedText.contains("GRANOLA BAR")); // peanuts
+        assertTrue(recommendedText.contains("TOFU BOWL"));
+        assertTrue(recommendedText.contains("GARDEN SALAD"));
+        assertEquals(13, driver.findElements(By.className("recommendation-card")).size());
     }
 }

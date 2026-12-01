@@ -13,9 +13,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
-import FoodSeer.chat.ChatSafetyFilter;
 import FoodSeer.constant.MealType;
 import FoodSeer.entity.Food;
+import FoodSeer.service.MenuSafety;
 
 /**
  * Plans a week of breakfasts, lunches and dinners from the menu.
@@ -23,7 +23,7 @@ import FoodSeer.entity.Food;
  * <p>
  * <b>Hard rules</b>, never broken: only active, in-stock dishes with known
  * calories that are safe for the customer's restrictions (the same
- * {@link ChatSafetyFilter#isSafeFor} check the assistant uses); a dish only in
+ * {@link MenuSafety#isSafeFor} check the assistant uses); a dish only in
  * the meals its tags allow; never an avoided dish; a dish at most
  * {@code maxRepeats} times a week and never in two meals in a row; the week
  * within the price cap.
@@ -158,10 +158,10 @@ public final class WeeklyPlanner {
             final PlanConstraints constraints, final java.util.function.Function<Food, Dish> toDish) {
         final List<Dish> dishes = new ArrayList<>();
         for (final Food food : menu) {
-            if (food == null || food.getId() == null || !ChatSafetyFilter.isInStock(food)
+            if (food == null || food.getId() == null || !MenuSafety.isInStock(food)
                     || food.getCalories() == null || food.getCalories() <= 0
                     || constraints.avoidFoodIds().contains(food.getId())
-                    || !ChatSafetyFilter.isSafeFor(food, restrictions)) {
+                    || !MenuSafety.isSafeFor(food, restrictions)) {
                 continue;
             }
             dishes.add(toDish.apply(food));

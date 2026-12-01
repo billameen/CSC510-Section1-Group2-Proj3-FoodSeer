@@ -261,6 +261,40 @@ export const getFoodsWithinCalorieBudget = async () => {
   }
 };
 
+// The calling customer's safe menu. The server applies their saved allergies,
+// budget tier and stock (the same rule as the AI assistant), so pages show
+// `foods` as-is and must not filter allergies themselves. Returns
+// { foods, menuSize, hiddenForAllergens, hiddenOutOfStock, hiddenOverBudget,
+//   costPreference, dietaryRestrictions }.
+export const getSafeFoods = async () => {
+  try {
+    return await request('/api/foods/safe', {
+      fallbackError: 'Failed to fetch your safe menu',
+    });
+  } catch (error) {
+    console.error('Get safe foods error:', error);
+    throw error;
+  }
+};
+
+// Asks the server which recipes the calling customer must not be offered,
+// using their saved allergies and the same rule as the menu. Takes
+// { [recipeId]: ["MILK", ...] } (at most 100) and returns the unsafe ids as
+// numbers.
+export const checkRecipeSafety = async (tagsByRecipeId) => {
+  try {
+    const result = await request('/api/foods/safe/check', {
+      method: 'POST',
+      body: tagsByRecipeId,
+      fallbackError: 'Failed to check recipes against your allergies',
+    });
+    return result.unsafe.map(Number);
+  } catch (error) {
+    console.error('Check recipe safety error:', error);
+    throw error;
+  }
+};
+
 export const getFoodById = async (id) => {
   try {
     return await request(`/api/foods/${id}`, { fallbackError: 'Failed to fetch food' });

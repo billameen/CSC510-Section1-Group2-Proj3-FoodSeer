@@ -33,6 +33,10 @@ public interface UserService {
     
     /**
      * Update user preferences (cost preference, dietary restrictions, and daily calorie goal).
+     * The cost preference must be one of the {@link FoodSeer.constant.BudgetTier} values
+     * ("budget", "moderate", "premium", "no-limit") or null/blank to clear it.
+     *
+     * @throws IllegalArgumentException if the cost preference is not a known tier (a 400)
      */
     public User updateUserPreferences(String username, String costPreference, String dietaryRestrictions, Integer dailyCalorieGoal);
 

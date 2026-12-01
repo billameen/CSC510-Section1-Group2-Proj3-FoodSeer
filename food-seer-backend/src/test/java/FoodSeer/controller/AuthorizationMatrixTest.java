@@ -148,6 +148,8 @@ class AuthorizationMatrixTest {
     private FoodSeer.ops.OpsService opsService;
     @MockBean
     private FoodSeer.service.MealPlanService mealPlanService;
+    @MockBean
+    private FoodSeer.service.SafeMenuService safeMenuService;
 
     /** One row of the matrix. */
     record Row(String method, String path, String body, String expected) {
@@ -191,6 +193,8 @@ class AuthorizationMatrixTest {
             row("GET", "/api/foods", null, "401 OK OK OK OK"),
             row("GET", "/api/foods/1", null, "401 OK OK OK OK"),
             row("GET", "/api/foods/withinCalorieBudget", null, "401 OK 403 403 403"),
+            row("GET", "/api/foods/safe", null, "401 OK 403 403 403"),
+            row("POST", "/api/foods/safe/check", "{\"1\":[\"MILK\"]}", "401 OK 403 403 403"),
             row("POST", "/api/foods", "{\"foodName\":\"NEW DISH\",\"amount\":5,\"price\":9,\"allergies\":[]}",
                 "401 403 403 OK OK"),
             row("POST", "/api/foods/updateFood", "{\"foodName\":\"PAD THAI\",\"amount\":5,\"price\":9,\"allergies\":[]}",

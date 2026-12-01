@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import FoodSeer.chat.ChatModelClient;
-import FoodSeer.chat.ChatSafetyFilter;
+import FoodSeer.constant.BudgetTier;
 import FoodSeer.constant.MealType;
 import FoodSeer.dto.CalorieBudgetDto;
 import FoodSeer.dto.MealPlanDto;
@@ -49,6 +49,7 @@ import FoodSeer.repositories.FoodRepository;
 import FoodSeer.repositories.MealPlanRepository;
 import FoodSeer.service.CalorieBudgetService;
 import FoodSeer.service.MealPlanService;
+import FoodSeer.service.MenuSafety;
 import FoodSeer.service.OrderService;
 import FoodSeer.service.UserService;
 
@@ -431,7 +432,8 @@ public class MealPlanServiceImpl implements MealPlanService {
         if (req.weeklyPriceCap() != null) {
             cap = req.weeklyPriceCap() == 0 ? null : req.weeklyPriceCap();
         } else {
-            cap = existing != null ? existing.getWeeklyPriceCap() : defaultWeeklyCap(user.getCostPreference());
+            final BudgetTier tier = BudgetTier.fromStored(user.getCostPreference());
+            cap = existing != null ? existing.getWeeklyPriceCap() : tier == null ? null : tier.defaultWeeklyCap();
         }
         final int maxRepeats = req.maxRepeats() != null ? req.maxRepeats()
                 : existing != null ? existing.getMaxRepeats() : PlanConstraints.MAX_REPEATS;
@@ -462,30 +464,6 @@ public class MealPlanServiceImpl implements MealPlanService {
         }
         return Math.max(PlanConstraints.MIN_DAILY_TARGET,
                 Math.min(PlanConstraints.MAX_DAILY_TARGET, budget.dailyCalorieGoal()));
-    }
-
-    /**
-     * Turns the saved cost preference into a weekly cap: 21 meals at roughly the
-     * per-dish limits the Recommendations page uses.
-     *
-     * @param costPreference
-     *            "budget", "moderate", "premium", "no-limit" or null
-     * @return dollars per week, or null for no cap
-     */
-    static Integer defaultWeeklyCap(final String costPreference) {
-        if (costPreference == null) {
-            return null;
-        }
-        switch (costPreference.trim().toLowerCase(Locale.ROOT)) {
-            case "budget":
-                return 350;
-            case "moderate":
-                return 500;
-            case "premium":
-                return 700;
-            default:
-                return null;
-        }
     }
 
     // Plan storage helpers
@@ -745,7 +723,7 @@ public class MealPlanServiceImpl implements MealPlanService {
             if (food == null) {
                 return PlanSummary.titleCase(e.getFoodName()) + " is no longer on the menu.";
             }
-            if (!ChatSafetyFilter.isSafeFor(food, restrictions)) {
+            if (!MenuSafety.isSafeFor(food, restrictions)) {
                 return PlanSummary.titleCase(e.getFoodName()) + " is not safe for your allergies.";
             }
             return null;

@@ -126,8 +126,8 @@ public class PreferencesPageTest {
     public void testLoadExistingPreferences() {
 
         // Set preferences
-        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//div[@class='option-card '][.//div[text()='Premium ($0-$35)']]")));
-        driver.findElement(By.xpath("//div[@class='option-card '][.//div[text()='Premium ($0-$35)']]")).click();
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//div[@class='option-card '][.//div[text()='Premium (any price)']]")));
+        driver.findElement(By.xpath("//div[@class='option-card '][.//div[text()='Premium (any price)']]")).click();
         driver.findElement(By.className("next-button")).click();
 
         // Select allergen restrictions
@@ -143,8 +143,8 @@ public class PreferencesPageTest {
         wait.until(d -> d.getCurrentUrl().equals(baseUrl + "preferences"));
 
         // Verify budget selection is pre-selected
-        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//div[@class='option-card selected'][.//div[text()='Premium ($0-$35)']]")));
-        WebElement budgetHigh = driver.findElement(By.xpath("//div[@class='option-card selected'][.//div[text()='Premium ($0-$35)']]"));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//div[@class='option-card selected'][.//div[text()='Premium (any price)']]")));
+        WebElement budgetHigh = driver.findElement(By.xpath("//div[@class='option-card selected'][.//div[text()='Premium (any price)']]"));
         assertTrue(budgetHigh != null);
 
         // Go to dietary restrictions

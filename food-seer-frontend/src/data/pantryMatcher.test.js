@@ -29,12 +29,20 @@ describe('Pantry-Paired Ordering', () => {
     expect(yogurtDip.readyToMake).toBe(false);
   });
 
-  test('excludes recipes containing restricted allergens', () => {
-    const results = getPantryPairings('CHICKEN WRAP', [], ['MILK']);
+  test('leaves out the recipes the server says are unsafe', () => {
+    // recipe 2 is the Garlic Yogurt Dip (MILK, DAIRY, LACTOSE)
+    const results = getPantryPairings('CHICKEN WRAP', [], [2]);
 
     expect(results.map(recipe => recipe.name)).toEqual([
       'Creamy Honey Mustard'
     ]);
+  });
+
+  test('does no allergy matching of its own', () => {
+    // Allergy names are not ids, so they hide nothing: only the server decides.
+    const results = getPantryPairings('CHICKEN WRAP', [], ['MILK']);
+
+    expect(results).toHaveLength(2);
   });
 
   test('returns no recommendations for unsupported entrees', () => {

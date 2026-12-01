@@ -10,6 +10,7 @@ import {
   getAllergens,
   createOrder
 } from '../services/api';
+import { DIET_OPTIONS, parseSavedRestrictions } from '../components/allergyOptions';
 
 const MEAL_TYPES = [
   { value: 'BREAKFAST', label: 'Breakfast' },
@@ -59,10 +60,7 @@ const PersonalDiet = () => {
       setRecommendation(recommendationData);
       setAllergenOptions(allergenList);
       // Parse the existing comma-separated dietaryRestrictions string into an array for the checkboxes below.
-      const existingAllergies = userData.dietaryRestrictions
-        ? userData.dietaryRestrictions.split(',').map((a) => a.trim().toUpperCase()).filter((a) => a.length > 0)
-        : [];
-      setAllergyInput(existingAllergies);
+      setAllergyInput(parseSavedRestrictions(userData.dietaryRestrictions));
     } catch (error) {
       console.error('Error loading personal diet data:', error);
       navigate('/');
@@ -135,10 +133,15 @@ const PersonalDiet = () => {
     setAllergyInput((prev) => prev.filter((a) => a !== allergen));
   };
 
-  // Anything the customer has selected that isn't (yet) in the shared list -
-  // should be rare/brief, since handleAddCustomAllergy above adds it to the
-  // shared list right away, but this covers the moment in between or a failed save.
-  const customAllergies = allergyInput.filter((a) => !allergenOptions.includes(a));
+  // Anything the customer has typed in that isn't in the shared list or a diet.
+  // It is kept on their own profile only, so it gets a removable chip.
+  const customAllergies = allergyInput.filter((a) => !allergenOptions.includes(a) && !DIET_OPTIONS.includes(a));
+
+  // The list below comes from the server, which only knows what is saved, so
+  // ticked-but-unsaved boxes have not been applied to it yet.
+  const savedSelection = parseSavedRestrictions(user?.dietaryRestrictions);
+  const hasUnsavedAllergies =
+    [...allergyInput].sort().join(',') !== [...savedSelection].sort().join(',');
 
   const handleSaveAllergies = async (e) => {
     e.preventDefault();
@@ -158,17 +161,11 @@ const PersonalDiet = () => {
     }
   };
 
-  // Calorie filtering already happened server-side (recommendation.foods); layer
-  // allergy filtering on top here, client-side, same approach Recommendations.js
-  // already uses for its own cost/allergy filtering.
-  const allergyFreeFoods = (recommendation?.foods || []).filter((food) => {
-    if (allergyInput.length === 0) return true;
-    if (!food.allergies || food.allergies.length === 0) return true;
-    const foodAllergies = food.allergies.map((a) => a.toLowerCase());
-    const userRestrictions = allergyInput.map((a) => a.toLowerCase());
-    return !userRestrictions.some((restriction) => foodAllergies.some((allergy) => allergy === restriction));
-  });
-  const excludedForAllergies = (recommendation?.foods?.length || 0) - allergyFreeFoods.length;
+  // The server already left out every dish that matches the saved allergies
+  // and diets (the same check as the AI assistant and the safe menu), and
+  // anything over the remaining calorie budget.
+  const recommendedFoods = recommendation?.foods || [];
+  const excludedForAllergies = recommendation?.excludedForAllergens || 0;
 
   const handleAddToCart = (food) => {
     setCart((prev) => ({
@@ -391,10 +388,22 @@ const PersonalDiet = () => {
       <div className="user-info-card">
         <h2>Your allergies</h2>
         <p style={{ color: '#666', marginBottom: '16px' }}>
-          Select anything you're allergic to. Menu items below are filtered to exclude these, on top of your calorie budget.
+          Select anything you're allergic to, and your diet if you follow one. Once saved, menu items below are filtered to exclude these, on top of your calorie budget.
         </p>
         <form onSubmit={handleSaveAllergies}>
-          <div className="allergens-grid">
+          <div className="allergens-grid" aria-label="Diets">
+            {DIET_OPTIONS.map((diet) => (
+              <label key={diet} className="allergen-checkbox">
+                <input
+                  type="checkbox"
+                  checked={allergyInput.includes(diet)}
+                  onChange={() => handleToggleAllergy(diet)}
+                />
+                <span>{diet}</span>
+              </label>
+            ))}
+          </div>
+          <div className="allergens-grid" style={{ marginTop: '12px' }}>
             {allergenOptions.map((allergen) => (
               <label key={allergen} className="allergen-checkbox">
                 <input
@@ -605,19 +614,24 @@ const PersonalDiet = () => {
             {recommendation.excludedForMissingCalories} menu item(s) have no recorded calorie value and are excluded from this list.
           </p>
         )}
-        {excludedForAllergies > 0 && (
+        {hasUnsavedAllergies && (
           <p className="no-recommendations">
-            {excludedForAllergies} menu item(s) are excluded for matching one of your selected allergies.
+            Save your allergies to update this list. It still uses the ones you saved before.
           </p>
         )}
-        {recommendation?.budgetApplied && allergyFreeFoods.length === 0 && (
+        {excludedForAllergies > 0 && (
+          <p className="no-recommendations">
+            {excludedForAllergies} menu item(s) are excluded for matching your saved allergies or diet.
+          </p>
+        )}
+        {recommendation?.budgetApplied && recommendedFoods.length === 0 && (
           <div className="no-recommendations">
             <p>No menu items fit your remaining calorie budget and allergies right now.</p>
           </div>
         )}
-        {recommendation?.budgetApplied && allergyFreeFoods.length > 0 && (
+        {recommendation?.budgetApplied && recommendedFoods.length > 0 && (
           <div className="recommendations-grid">
-            {allergyFreeFoods.map((food) => (
+            {recommendedFoods.map((food) => (
               <div
                 key={food.id}
                 className="recommendation-card"
