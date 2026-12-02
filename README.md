@@ -16,7 +16,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE.md)
 [![DOI](https://zenodo.org/badge/1454754702.svg)](https://zenodo.org/badge/latestdoi/1454754702)
 
-**[▶️ Watch the Food Seer teaser](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)**
+## 🎬 Teaser
+
+[![Food Seer teaser: click to watch on YouTube](https://img.youtube.com/vi/LPbESfwvYXQ/maxresdefault.jpg)](https://youtu.be/LPbESfwvYXQ)
+
+[🎬 Food-Seer- Teaser video](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
 
 ---
 
@@ -58,31 +62,41 @@ The **M0 Eval** badge above fails whenever the claim fails, with no tuning to pa
 
 ## Table of Contents
 
-- [🆕 What each team added](#-what-each-team-added)
-- [💡 Why This Project?](#-why-this-project)
-- [📈 Use Cases](#-use-cases)
-- [🚀 Key Features](#-key-features)
-- [Technology Stack](#technology-stack)
-- [🔧 Installation](#-installation)
-- [🎥 Demo Video](#-demo-video)
-- [📊 Project Poster](#-project-poster)
-- [📚 Case Studies](#-case-studies)
-- [🎓 Academic Paper Guidance](#-academic-paper-guidance)
-- [🤝 Contribution Guidelines](#-contribution-guidelines)
-- [📈 Code Coverage](#-code-coverage)
-- [🧹 Code Quality](#-code-quality)
-- [📖 Documentation](#-documentation)
-- [🤖 AI Use Disclosure](#-ai-use-disclosure)
-- [🌐 Future Scope](#-future-scope)
-- [🙌 Contributors](#-contributors)
-- [🙏 Acknowledgements](#-acknowledgements)
-- [💡 Feedback](#-feedback)
-- [💬 Chat with us](#-chat-with-us)
-- [🏛️ Governance Model](#governance-model)
-- [🔔 Notifications](#-notifications)
-- [📅 Funding Information](#-funding-information)
-- [📎 Recommended Citation](#-recommended-citation)
-- [⚠️ Disclaimer](#️-disclaimer)
+- [🍽️ Food Seer - Smart Meal Recommendation System 🍽️](#️-food-seer---smart-meal-recommendation-system-️)
+  - [🎬 Teaser](#-teaser)
+  - [🆕 What each team added](#-what-each-team-added)
+    - [Project 3 (Fall 2026): Section 1, Group 2](#project-3-fall-2026-section-1-group-2)
+    - [Project 2 (Fall 2026): Group 5](#project-2-fall-2026-group-5)
+  - [🎉 Welcome to Food Seer!](#-welcome-to-food-seer)
+  - [Table of Contents](#table-of-contents)
+  - [💡 Why This Project?](#-why-this-project)
+  - [📈 Use Cases](#-use-cases)
+    - [1. User](#1-user)
+    - [2. Admin](#2-admin)
+    - [3. Driver](#3-driver)
+  - [🚀 Key Features](#-key-features)
+  - [Technology Stack](#technology-stack)
+  - [🔧 Installation](#-installation)
+  - [🎥 Demo Video](#-demo-video)
+  - [📊 Project Poster](#-project-poster)
+  - [📚 Case Studies](#-case-studies)
+  - [🎓 Academic Paper Guidance](#-academic-paper-guidance)
+  - [🤝 Contribution Guidelines](#-contribution-guidelines)
+  - [📈 Code Coverage](#-code-coverage)
+  - [🧹 Code Quality](#-code-quality)
+  - [📖 Documentation](#-documentation)
+  - [🤖 AI Use Disclosure](#-ai-use-disclosure)
+  - [🌐 Future Scope](#-future-scope)
+  - [🙌 Contributors](#-contributors)
+  - [🙏 Acknowledgements](#-acknowledgements)
+  - [💡 Feedback](#-feedback)
+  - [💬 Chat with us](#-chat-with-us)
+  - [Governance Model](#governance-model)
+  - [🔔 Notifications](#-notifications)
+  - [📅 Funding Information](#-funding-information)
+    - [Funding \& Support](#funding--support)
+  - [📎 Recommended Citation](#-recommended-citation)
+  - [⚠️ Disclaimer](#️-disclaimer)
 
 ---
 
@@ -169,7 +183,13 @@ docker compose up --build     # app on http://localhost:3000
 ---
 
 ## 🎥 Demo Video
-See the application in action:
+See the application in action.
+
+**Project 3 feature walkthrough:** the grounded, allergy-safe AI assistant (M4) and the weekly meal planner (M7). Click to watch on YouTube.
+
+[![Food Seer Project 3 feature walkthrough](https://img.youtube.com/vi/LkgLePQRX4Y/maxresdefault.jpg)](https://youtu.be/LkgLePQRX4Y)
+
+Earlier demos:
 
 - [▶️ Fall 2025 demo video](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/DEMO.mkv) (in the original repo)
 - [▶️ Group 5 demo video](https://vimeo.com/1237853833?share=copy&fl=sv&fe=ci)
@@ -266,16 +286,15 @@ To build the Javadoc locally: `cd food-seer-backend && mvn javadoc:javadoc`, the
 
 We used AI coding assistants on Project 3, and we are saying so here so that graders and future maintainers know which parts to read critically.
 
-**What we used:** Claude Code (Anthropic), in the terminal, working inside this repository.
+**What we used:** Claude Code (Anthropic) and Codex (OpenAI), in the terminal, working inside this repository.
 
 **What it did:**
-- **Code review.** It audited the code we inherited and listed what it found, from security holes to allergy filters that did nothing. A person checked each finding against the code before it became a tracked item in [`Project3NotesAndIssues.md`](Project3NotesAndIssues.md) and a milestone issue.
+- **Code review.** It audited the code we inherited and listed what it found, from security holes to allergy filters that did nothing. A person checked each finding against the code before it became a tracked item and a milestone issue.
 - **Implementation.** It wrote first drafts of code, tests, eval harnesses and docs for the milestones, one issue at a time.
 - **CI and tooling.** It set up the badges, linters, formatters and workflows described in [Code Quality](#-code-quality).
 
 **How a human stayed in charge:**
 - The AI never committed, pushed or merged. A team member read every diff, ran the tests, and made each commit themselves, and changes reached `development` only through pull requests.
-- We were not consistent about marking commits: only 8 carry a `Co-Authored-By: Claude` line, though the AI helped with many more. Treat this section, not the commit trailers, as the record.
 - Design calls stayed with us. The spiral-review decisions in [`docs/m0-runs/`](docs/m0-runs/) and [`docs/safe-menu-eval-runs/`](docs/safe-menu-eval-runs/) were ours: for example, revising the trace-back precision claim instead of tuning the eval to pass, and leaving the "whey" gap reported instead of hard-coding it.
 - Evals were written to catch the AI as well as us: the safe menu eval breaks three filters on purpose to prove it can fail, and the chat eval drives the assistant with an adversarial mock model.
 
