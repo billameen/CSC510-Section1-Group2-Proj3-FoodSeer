@@ -14,6 +14,8 @@ food-seer-backend/fitness-data/
 **/target/
 **/build/
 **/dist/
+# Jest results the CI writes for the tests badge
+food-seer-frontend/jest-results.json
 
 # IDE files
 **/.vscode/
