@@ -177,7 +177,14 @@ See the application in action:
 ---
 
 ## 📊 Project Poster
-The Fall 2025 team's poster, showcasing key aspects of the system, is [here](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/Section_2_Group_7_Project_3.pdf).
+
+Our Project 3 poster: what we inherited, both M0 evals, and what each of the eight milestones measured. Click it for the full-resolution PDF.
+
+<a href="docs/poster/foodseer-proj3-poster.pdf"><img src="docs/poster/foodseer-proj3-poster.png" alt="Food Seer Project 3 poster: 0 unsafe dishes shown on any page, eight milestones, both M0 evals, and links to the code, discussions and walk-through video" width="600"></a>
+
+[📄 Download the poster (PDF)](docs/poster/foodseer-proj3-poster.pdf)
+
+The Fall 2025 team's original poster is [here](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/Section_2_Group_7_Project_3.pdf).
 
 ---
 
