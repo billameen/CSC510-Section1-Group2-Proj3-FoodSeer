@@ -7,7 +7,7 @@
 [![codecov](https://codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/branch/development/graph/badge.svg)](https://app.codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE.md)
 
-[🎬 Food-Seer- Teaser video](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
+[![Food Seer teaser](TEASER_THUMBNAIL_IMAGE_URL)](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
 
 ---
 
