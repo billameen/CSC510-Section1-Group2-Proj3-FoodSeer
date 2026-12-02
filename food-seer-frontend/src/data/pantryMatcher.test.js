@@ -1,4 +1,3 @@
-
 import { getPantryPairings } from './pantryMatcher';
 
 describe('Pantry-Paired Ordering', () => {
@@ -21,9 +20,7 @@ describe('Pantry-Paired Ordering', () => {
   test('identifies missing ingredients', () => {
     const results = getPantryPairings('CHICKEN WRAP', ['Garlic']);
 
-    const yogurtDip = results.find(
-      recipe => recipe.name === 'Garlic Yogurt Dip'
-    );
+    const yogurtDip = results.find((recipe) => recipe.name === 'Garlic Yogurt Dip');
 
     expect(yogurtDip.missing).toContain('Plain yogurt');
     expect(yogurtDip.readyToMake).toBe(false);
@@ -33,9 +30,7 @@ describe('Pantry-Paired Ordering', () => {
     // recipe 2 is the Garlic Yogurt Dip (MILK, DAIRY, LACTOSE)
     const results = getPantryPairings('CHICKEN WRAP', [], [2]);
 
-    expect(results.map(recipe => recipe.name)).toEqual([
-      'Creamy Honey Mustard'
-    ]);
+    expect(results.map((recipe) => recipe.name)).toEqual(['Creamy Honey Mustard']);
   });
 
   test('does no allergy matching of its own', () => {

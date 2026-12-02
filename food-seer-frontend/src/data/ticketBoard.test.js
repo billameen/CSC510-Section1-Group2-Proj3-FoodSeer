@@ -16,7 +16,10 @@ const load = (tickets, state = initialBoard, at = 1000) =>
 describe('boardReducer', () => {
   test('a claim moves a known ticket and records the driver', () => {
     let s = load([ticket(1, 'Placed', 60)]);
-    s = boardReducer(s, { type: 'event', data: { orderId: 1, event: 'CLAIMED', driverUsername: 'd1' } });
+    s = boardReducer(s, {
+      type: 'event',
+      data: { orderId: 1, event: 'CLAIMED', driverUsername: 'd1' },
+    });
     expect(s.tickets[1].status).toBe('Claimed');
     expect(s.tickets[1].driverUsername).toBe('d1');
     expect(s.tickets[1].moves).toBe(1);
@@ -61,7 +64,12 @@ describe('needsRefetch', () => {
 
 describe('columnsOf', () => {
   test('oldest first, capped, with the rest counted', () => {
-    const s = load([ticket(1, 'Placed', 10), ticket(2, 'Placed', 300), ticket(3, 'Placed', 100), ticket(4, 'Claimed', 5)]);
+    const s = load([
+      ticket(1, 'Placed', 10),
+      ticket(2, 'Placed', 300),
+      ticket(3, 'Placed', 100),
+      ticket(4, 'Claimed', 5),
+    ]);
     const [placed, claimed, pickedUp] = columnsOf(s, 1000, 2);
     expect(placed.shown.map((t) => t.id)).toEqual([2, 3]);
     expect(placed.hidden).toBe(1);

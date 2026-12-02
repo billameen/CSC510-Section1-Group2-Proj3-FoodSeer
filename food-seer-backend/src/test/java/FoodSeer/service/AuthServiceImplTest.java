@@ -15,11 +15,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import FoodSeer.dto.AuthResponseDto;
 import FoodSeer.dto.LoginRequestDto;
 import FoodSeer.dto.RegisterRequestDto;
 import FoodSeer.entity.DriverStats;
@@ -27,7 +24,6 @@ import FoodSeer.entity.User;
 import FoodSeer.repositories.DriverStatsRepository;
 import FoodSeer.repositories.UserRepository;
 import FoodSeer.security.JwtTokenProvider;
-import FoodSeer.service.FitnessDataService;
 import FoodSeer.service.impl.AuthServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,7 +53,8 @@ public class AuthServiceImplTest {
     void setUp() {
         // Constructor parameter order matches fields in AuthServiceImpl:
         // userRepository, driverStatsRepository, fitnessDataService, passwordEncoder, authManager, jwtService
-        authService = new AuthServiceImpl(userRepository, driverStatsRepository, fitnessDataService, passwordEncoder, authManager, jwtService);
+        authService = new AuthServiceImpl(
+                userRepository, driverStatsRepository, fitnessDataService, passwordEncoder, authManager, jwtService);
     }
 
     /** A valid customer sign-up; tests change one field at a time. */

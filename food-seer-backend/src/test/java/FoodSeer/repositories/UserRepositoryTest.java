@@ -16,15 +16,15 @@ import jakarta.transaction.Transactional;
 @Transactional
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 public class UserRepositoryTest {
-    
+
     @Autowired
     private TestEntityManager entityManager;
-    
+
     @Autowired
     private UserRepository userRepository;
-    
+
     private User testUser;
-    
+
     @BeforeEach
     void setUp() {
         testUser = User.builder()
@@ -34,7 +34,7 @@ public class UserRepositoryTest {
                 .role(UserRole.CUSTOMER.authority())
                 .build();
     }
-    
+
     @Test
     void shouldSaveUser() {
         User savedUser = userRepository.save(testUser);
@@ -43,42 +43,42 @@ public class UserRepositoryTest {
         assertThat(savedUser.getUsername()).isEqualTo(testUser.getUsername());
         assertThat(savedUser.getEmail()).isEqualTo(testUser.getEmail());
     }
-    
+
     @Test
     void shouldFindUserByUsername() {
         entityManager.persist(testUser);
         entityManager.flush();
-        
+
         User found = userRepository.findByUsername(testUser.getUsername()).orElse(null);
         assertThat(found).isNotNull();
         assertThat(found.getUsername()).isEqualTo(testUser.getUsername());
         assertThat(found.getEmail()).isEqualTo(testUser.getEmail());
     }
-    
+
     @Test
     void shouldReturnTrueWhenUsernameExists() {
         entityManager.persist(testUser);
         entityManager.flush();
-        
+
         boolean exists = userRepository.existsByUsername(testUser.getUsername());
         assertThat(exists).isTrue();
     }
-    
+
     @Test
     void shouldReturnFalseWhenUsernameDoesNotExist() {
         boolean exists = userRepository.existsByUsername("nonexistent");
         assertThat(exists).isFalse();
     }
-    
+
     @Test
     void shouldReturnTrueWhenEmailExists() {
         entityManager.persist(testUser);
         entityManager.flush();
-        
+
         boolean exists = userRepository.existsByEmail(testUser.getEmail());
         assertThat(exists).isTrue();
     }
-    
+
     @Test
     void shouldReturnFalseWhenEmailDoesNotExist() {
         boolean exists = userRepository.existsByEmail("nonexistent@example.com");

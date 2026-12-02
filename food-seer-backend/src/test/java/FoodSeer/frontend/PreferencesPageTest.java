@@ -143,7 +143,8 @@ public class PreferencesPageTest {
         wait.until(d -> d.getCurrentUrl().equals(baseUrl + "preferences"));
 
         // Verify budget selection is pre-selected
-        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//div[@class='option-card selected'][.//div[text()='Premium (any price)']]")));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//div[@class='option-card selected'][.//div[text()='Premium (any price)']]")));
         WebElement budgetHigh = driver.findElement(By.xpath("//div[@class='option-card selected'][.//div[text()='Premium (any price)']]"));
         assertTrue(budgetHigh != null);
 
@@ -151,11 +152,14 @@ public class PreferencesPageTest {
         driver.findElement(By.className("next-button")).click();
 
         // Verify allergen restrictions are pre-selected
-        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//label[contains(@class, 'allergen-option') and contains(@class, 'selected')]")));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//label[contains(@class, 'allergen-option') and contains(@class, 'selected')]")));
 
         // Check that the allergens are selected
-        WebElement fishOption = driver.findElement(By.xpath("//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Fish']]"));
-        WebElement shellfishOption = driver.findElement(By.xpath("//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Shellfish']]"));
+        WebElement fishOption = driver.findElement(By.xpath(
+                "//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Fish']]"));
+        WebElement shellfishOption = driver.findElement(By.xpath(
+                "//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Shellfish']]"));
         assertTrue(fishOption != null);
         assertTrue(shellfishOption != null);
 
@@ -188,14 +192,16 @@ public class PreferencesPageTest {
         nextButton.click();
 
         // At dietary restrictions step
-        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//label[contains(@class, 'allergen-option')][.//span[text()='Fish']]")));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//label[contains(@class, 'allergen-option')][.//span[text()='Fish']]")));
 
         // Go back to budget step
         WebElement prevButton = driver.findElement(By.className("previous-button"));
         prevButton.click();
 
         // Verify we're back at budget step and selection is preserved
-        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//div[@class='option-card selected'][.//div[text()='Moderate ($0-$20)']]")));
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//div[@class='option-card selected'][.//div[text()='Moderate ($0-$20)']]")));
         WebElement budgetMedium = driver.findElement(By.xpath("//div[@class='option-card selected'][.//div[text()='Moderate ($0-$20)']]"));
         assertTrue(budgetMedium != null);
     }
@@ -240,8 +246,10 @@ public class PreferencesPageTest {
 
         // Verify all selections are still present
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//label[contains(@class, 'allergen-option')]")));
-        WebElement meatOption = driver.findElement(By.xpath("//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Meat (All)']]"));
-        WebElement dairyOption = driver.findElement(By.xpath("//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Milk/Dairy']]"));
+        WebElement meatOption = driver.findElement(By.xpath(
+                "//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Meat (All)']]"));
+        WebElement dairyOption = driver.findElement(By.xpath(
+                "//label[contains(@class, 'allergen-option') and contains(@class, 'selected')][.//span[text()='Milk/Dairy']]"));
         assertTrue(meatOption != null);
         assertTrue(dairyOption != null);
     }

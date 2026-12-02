@@ -28,8 +28,12 @@ describe('orderStatus', () => {
 
   test('customers can cancel only while placed', () => {
     expect(customerCanCancel(order(ORDER_STATUS.PLACED))).toBe(true);
-    [ORDER_STATUS.CLAIMED, ORDER_STATUS.PICKED_UP, ORDER_STATUS.DELIVERED, ORDER_STATUS.CANCELLED]
-      .forEach((s) => expect(customerCanCancel(order(s))).toBe(false));
+    [
+      ORDER_STATUS.CLAIMED,
+      ORDER_STATUS.PICKED_UP,
+      ORDER_STATUS.DELIVERED,
+      ORDER_STATUS.CANCELLED,
+    ].forEach((s) => expect(customerCanCancel(order(s))).toBe(false));
   });
 
   test('staff can cancel anything not finished', () => {

@@ -32,7 +32,7 @@ public class InventoryServiceImplTest {
     /** Reference to EntityManager */
     @Autowired
     private EntityManager entityManager;
-    
+
     /** Reference to FoodService */
     @Autowired
     private FoodService foodService;
@@ -123,7 +123,7 @@ public class InventoryServiceImplTest {
         // When InventoryDto is null → Inventory should be null
         assertNull(InventoryMapper.mapToInventory(null));
     }
-    
+
     /**
      * Tests updateInventory throws ResourceNotFoundException when no inventory exists.
      */
@@ -141,7 +141,7 @@ public class InventoryServiceImplTest {
 
         assertEquals("Inventory does not exist with id of " + fakeInventory.getId(), ex.getMessage());
     }
-    
+
     @Test
     @Transactional
     public void testGetInventoryCreatesWhenEmpty() {
@@ -159,7 +159,7 @@ public class InventoryServiceImplTest {
         int count = entityManager.createNativeQuery("SELECT * FROM inventory").getResultList().size();
         assertEquals(1, count);
     }
-    
+
     @Test
     @Transactional
     public void testGetInventoryReturnsExisting() {

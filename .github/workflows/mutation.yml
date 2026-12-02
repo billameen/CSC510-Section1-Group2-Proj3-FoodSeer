@@ -1,0 +1,52 @@
+name: Mutation Tests
+
+# PITest mutation testing on the order lifecycle and live-update classes
+# listed in food-seer-backend/pom.xml. Fails if fewer than 90% of mutants are
+# killed. On pushes to development it also publishes the score to the
+# `badges` branch for the README badge. Run it locally with
+#   cd food-seer-backend && mvn test-compile org.pitest:pitest-maven:mutationCoverage
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pitest:
+    name: PITest (backend)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Run PITest
+        working-directory: food-seer-backend
+        run: mvn -B test-compile org.pitest:pitest-maven:mutationCoverage -DmutationThreshold=90
+
+      - name: Upload PITest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitest-report
+          path: food-seer-backend/target/pit-reports/
+
+      - name: Publish mutation score badge
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/development'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          report=food-seer-backend/target/pit-reports/mutations.xml
+          if [ ! -f "$report" ]; then echo "No PITest report, badge left as is."; exit 0; fi
+          python3 .github/scripts/make-badge.py mutation mutation.json "$report"
+          .github/scripts/publish-badge.sh mutation.json

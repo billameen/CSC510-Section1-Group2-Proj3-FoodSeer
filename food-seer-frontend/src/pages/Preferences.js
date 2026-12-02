@@ -8,7 +8,7 @@ function Preferences() {
   const [currentStep, setCurrentStep] = useState(1);
   const [quizData, setQuizData] = useState({
     budget: '',
-    dietaryRestrictions: []
+    dietaryRestrictions: [],
   });
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -25,11 +25,13 @@ function Preferences() {
           const existingDietary = user.dietaryRestrictions || '';
 
           // Parse dietary restrictions - KEEP ORIGINAL CASE (should be UPPERCASE)
-          const dietaryArray = existingDietary ? existingDietary.split(',').map(d => d.trim().toUpperCase()) : [];
+          const dietaryArray = existingDietary
+            ? existingDietary.split(',').map((d) => d.trim().toUpperCase())
+            : [];
 
           setQuizData({
             budget: existingBudget,
-            dietaryRestrictions: dietaryArray
+            dietaryRestrictions: dietaryArray,
           });
         }
       } catch (error) {
@@ -56,9 +58,9 @@ function Preferences() {
   };
 
   const updateQuizData = (field, value) => {
-    setQuizData(prev => ({
+    setQuizData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
@@ -71,7 +73,7 @@ function Preferences() {
 
       // Save preferences to backend
       await updateUserPreferences(costPreference, dietaryRestrictions);
-      
+
       // Navigate to recommendations
       navigate('/recommendations');
     } catch (error) {
@@ -118,12 +120,7 @@ function Preferences() {
     );
   }
 
-  return (
-    <div className="App">
-      {renderCurrentStep()}
-    </div>
-  );
+  return <div className="App">{renderCurrentStep()}</div>;
 }
 
 export default Preferences;
-

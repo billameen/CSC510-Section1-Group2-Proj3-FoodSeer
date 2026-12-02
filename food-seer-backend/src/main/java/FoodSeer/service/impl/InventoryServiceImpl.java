@@ -115,7 +115,8 @@ public class InventoryServiceImpl implements InventoryService {
 
                     // Update existing food item
                     // pass the existing food's calories through so inventory-driven updates don't wipe it out
-                    final FoodDto fDto = foodService.updateFood(f.getFoodName(), f.getAmount(), f.getPrice(), f.getAllergies(), f.getCalories());
+                    final FoodDto fDto = foodService.updateFood(
+                            f.getFoodName(), f.getAmount(), f.getPrice(), f.getAllergies(), f.getCalories());
                     final Food updatedFood = FoodMapper.mapToFood(fDto);
 
                     // track indexes and updated foods

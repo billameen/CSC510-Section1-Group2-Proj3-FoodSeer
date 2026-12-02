@@ -17,8 +17,13 @@ const fakeConnection = () => {
   const create = (options) => {
     handle.options = options;
     return {
-      start: () => { handle.started = true; options.onStatus('live'); },
-      stop: () => { handle.stopped = true; },
+      start: () => {
+        handle.started = true;
+        options.onStatus('live');
+      },
+      stop: () => {
+        handle.stopped = true;
+      },
     };
   };
   return { handle, create };
@@ -50,7 +55,7 @@ describe('LiveUpdatesProvider', () => {
           <Watcher types={['order.event']} onRefresh={onOrders} />
           <Watcher types={['safety.notice']} onRefresh={onNotices} />
         </LiveUpdatesProvider>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     expect(handle.started).toBe(true);
@@ -85,7 +90,7 @@ describe('LiveUpdatesProvider', () => {
         <LiveUpdatesProvider createConnection={create}>
           <Debounced />
         </LiveUpdatesProvider>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
     act(() => {
       for (let id = 1; id <= 5; id++) handle.options.onEvent({ type: 'order.event', id, data: {} });
@@ -104,7 +109,7 @@ describe('LiveUpdatesProvider', () => {
         <LiveUpdatesProvider createConnection={create}>
           <LiveStatus />
         </LiveUpdatesProvider>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     expect(handle.started).toBe(false);
@@ -132,7 +137,7 @@ describe('LiveUpdatesProvider', () => {
         <LiveUpdatesProvider createConnection={create}>
           <Listener />
         </LiveUpdatesProvider>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
     act(() => {
       handle.options.onEvent({ type: 'stock.low', id: 1, data: { foodId: 7 } });

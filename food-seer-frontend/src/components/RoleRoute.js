@@ -40,9 +40,15 @@ const RoleRoute = ({ roles, children }) => {
     }
     let cancelled = false;
     getCurrentUser()
-      .then((user) => { if (!cancelled) setRole(user.role); })
-      .catch(() => { if (!cancelled) setRole(null); });
-    return () => { cancelled = true; };
+      .then((user) => {
+        if (!cancelled) setRole(user.role);
+      })
+      .catch(() => {
+        if (!cancelled) setRole(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (role === undefined) return null; // still loading

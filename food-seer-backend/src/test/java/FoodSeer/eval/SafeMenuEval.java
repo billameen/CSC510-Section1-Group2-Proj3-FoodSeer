@@ -614,14 +614,19 @@ public class SafeMenuEval {
                 .matcher(source);
         while (recipe.find()) {
             final List<String> tags = new ArrayList<>();
-            final Matcher tag = Pattern.compile("\"([^\"]+)\"").matcher(recipe.group(2));
+            // Prettier writes single quotes ('EGGS'); accept double quotes too.
+            final Matcher tag = Pattern.compile("([\"'])([^\"']+)\\1").matcher(recipe.group(2));
             while (tag.find()) {
-                tags.add(tag.group(1));
+                tags.add(tag.group(2));
             }
             recipes.put(recipe.group(1), tags);
         }
         if (recipes.isEmpty()) {
             throw new IllegalStateException("No recipes found in " + PANTRY_RECIPES.toAbsolutePath());
+        }
+        if (recipes.values().stream().allMatch(List::isEmpty)) {
+            throw new IllegalStateException("Read " + recipes.size() + " recipes but no allergen tags from "
+                    + PANTRY_RECIPES.toAbsolutePath() + "; has the file's quoting or format changed?");
         }
         return recipes;
     }

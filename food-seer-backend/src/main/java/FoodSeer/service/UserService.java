@@ -30,7 +30,7 @@ public interface UserService {
      * Delete a user by id.
      */
     public void deleteUser(Long id);
-    
+
     /**
      * Update user preferences (cost preference, dietary restrictions, and daily calorie goal).
      * The cost preference must be one of the {@link FoodSeer.constant.BudgetTier} values

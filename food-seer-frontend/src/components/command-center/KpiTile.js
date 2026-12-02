@@ -30,7 +30,9 @@ const KpiTile = ({ label, value, sub, points, format, dark }) => {
     interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: { display: false },
-      tooltip: { callbacks: { label: (ctx) => (ctx.parsed.y === null ? 'No data' : format(ctx.parsed.y)) } },
+      tooltip: {
+        callbacks: { label: (ctx) => (ctx.parsed.y === null ? 'No data' : format(ctx.parsed.y)) },
+      },
     },
     scales: { x: { display: false }, y: { display: false, beginAtZero: true } },
   };

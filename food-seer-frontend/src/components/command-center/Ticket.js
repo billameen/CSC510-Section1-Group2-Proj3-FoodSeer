@@ -25,7 +25,10 @@ const Ticket = ({ ticket, now, amberMinutes, redMinutes }) => {
           {formatAge(ageMs)}
         </span>
       </div>
-      <div className="cc-ticket-items" title={ticket.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}>
+      <div
+        className="cc-ticket-items"
+        title={ticket.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+      >
         {ticket.items.map((item, i) => (
           <span key={item.name}>
             {i > 0 && ', '}
@@ -40,7 +43,9 @@ const Ticket = ({ ticket, now, amberMinutes, redMinutes }) => {
           <span className="cc-allergy" title={ticket.allergyRestrictions || ''}>
             ⚠️ {ticket.allergyRestrictions || 'Allergy'}
             <span className="cc-handoff">
-              {' '}· Staff {ticket.staffAcknowledged ? '✓' : '✗'} · Driver {ticket.driverAcknowledged ? '✓' : '✗'}
+              {' '}
+              · Staff {ticket.staffAcknowledged ? '✓' : '✗'} · Driver{' '}
+              {ticket.driverAcknowledged ? '✓' : '✗'}
             </span>
           </span>
         )}

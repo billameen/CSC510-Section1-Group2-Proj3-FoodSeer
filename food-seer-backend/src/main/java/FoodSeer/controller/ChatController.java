@@ -21,11 +21,11 @@ import FoodSeer.service.ChatService;
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {
-    
+
     /** Connection to ChatService */
     @Autowired
     private ChatService chatService;
-    
+
     /**
      * Sends a message to the AI and returns the response.
      *
@@ -39,4 +39,3 @@ public class ChatController {
         return ResponseEntity.ok(response);
     }
 }
-

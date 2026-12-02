@@ -29,7 +29,9 @@ const TicketBoard = ({ board, cap, amberMinutes, redMinutes }) => {
             ))}
           </ul>
           {column.hidden > 0 && <div className="cc-more">+{column.hidden} more</div>}
-          {column.total === 0 && column.shown.length === 0 && <div className="cc-empty">No orders</div>}
+          {column.total === 0 && column.shown.length === 0 && (
+            <div className="cc-empty">No orders</div>
+          )}
         </div>
       ))}
     </section>

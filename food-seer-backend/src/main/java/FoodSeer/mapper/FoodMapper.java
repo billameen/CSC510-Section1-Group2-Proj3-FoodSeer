@@ -57,7 +57,7 @@ public class FoodMapper {
 
         // Note: We do NOT map rating here.
         // The Food Entity automatically initializes rating to 0.0 for new items.
-        
+
         return food;
     }
 

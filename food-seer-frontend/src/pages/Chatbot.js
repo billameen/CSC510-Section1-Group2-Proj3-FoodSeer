@@ -37,9 +37,13 @@ export const errorMessageFor = (err) => {
 // as one short line: "Cookies, Granola Bar and 3 more".
 export const HIDDEN_NAMES_SHOWN = 4;
 export const hiddenDishesText = (names) => {
-  const pretty = names.map((n) => n.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase()));
+  const pretty = names.map((n) =>
+    n.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase()),
+  );
   if (pretty.length <= HIDDEN_NAMES_SHOWN) {
-    return pretty.length === 1 ? pretty[0] : `${pretty.slice(0, -1).join(', ')} and ${pretty[pretty.length - 1]}`;
+    return pretty.length === 1
+      ? pretty[0]
+      : `${pretty.slice(0, -1).join(', ')} and ${pretty[pretty.length - 1]}`;
   }
   return `${pretty.slice(0, HIDDEN_NAMES_SHOWN).join(', ')} and ${pretty.length - HIDDEN_NAMES_SHOWN} more`;
 };
@@ -67,7 +71,9 @@ const Chatbot = () => {
       localStorage.removeItem(legacyStateKey(userId));
       const saved = localStorage.getItem(stateKey(userId));
       const parsed = saved ? JSON.parse(saved) : null;
-      return parsed && parsed.version === STATE_VERSION && Array.isArray(parsed.messages) ? parsed : null;
+      return parsed && parsed.version === STATE_VERSION && Array.isArray(parsed.messages)
+        ? parsed
+        : null;
     } catch (err) {
       console.error('Error loading state:', err);
       return null;
@@ -95,7 +101,10 @@ const Chatbot = () => {
   // Save state
   useEffect(() => {
     if (!currentUserId || !stateLoaded) return;
-    localStorage.setItem(stateKey(currentUserId), JSON.stringify({ version: STATE_VERSION, messages }));
+    localStorage.setItem(
+      stateKey(currentUserId),
+      JSON.stringify({ version: STATE_VERSION, messages }),
+    );
   }, [messages, currentUserId, stateLoaded]);
 
   // Say so when an answer is taking a while (the model may still be loading)
@@ -132,7 +141,9 @@ const Chatbot = () => {
           content: reply.message,
           foods: Array.isArray(reply.foods) ? reply.foods : [],
           notice: reply.notice || null,
-          hiddenForAllergies: Array.isArray(reply.hiddenForAllergies) ? reply.hiddenForAllergies : [],
+          hiddenForAllergies: Array.isArray(reply.hiddenForAllergies)
+            ? reply.hiddenForAllergies
+            : [],
           allergyNote: reply.allergyNote || null,
         },
       ]);
@@ -164,7 +175,10 @@ const Chatbot = () => {
     const reset = welcomeMessages();
     setMessages(reset);
     if (currentUserId) {
-      localStorage.setItem(stateKey(currentUserId), JSON.stringify({ version: STATE_VERSION, messages: reset }));
+      localStorage.setItem(
+        stateKey(currentUserId),
+        JSON.stringify({ version: STATE_VERSION, messages: reset }),
+      );
     }
   };
 
@@ -180,10 +194,7 @@ const Chatbot = () => {
             : 'No common allergens'}
         </p>
         <div className="recommendation-actions">
-          <button
-            onClick={() => handleOrderFood(food)}
-            className="btn-primary"
-          >
+          <button onClick={() => handleOrderFood(food)} className="btn-primary">
             Order This Now
           </button>
           <button onClick={handleStartOver} className="btn-secondary">
@@ -205,9 +216,7 @@ const Chatbot = () => {
         {messages.map((msg, index) => (
           <React.Fragment key={index}>
             <div className={`message ${msg.role}${msg.error ? ' error' : ''}`}>
-              <div className="message-avatar">
-                {msg.role === 'user' ? '👤' : '🤖'}
-              </div>
+              <div className="message-avatar">{msg.role === 'user' ? '👤' : '🤖'}</div>
               <div className="message-content">
                 {msg.allergyNote && <p className="chat-allergy-note">{msg.allergyNote}</p>}
                 {msg.content}
@@ -227,7 +236,9 @@ const Chatbot = () => {
           <div className="message assistant">
             <div className="message-avatar">🤖</div>
             <div className="message-content typing" aria-label="The assistant is typing">
-              <span></span><span></span><span></span>
+              <span></span>
+              <span></span>
+              <span></span>
             </div>
           </div>
         )}
@@ -260,10 +271,7 @@ const Chatbot = () => {
       </div>
 
       <div className="chatbot-footer">
-        <button
-          onClick={() => navigate('/recommendations')}
-          className="btn-link"
-        >
+        <button onClick={() => navigate('/recommendations')} className="btn-link">
           Browse All Foods
         </button>
       </div>

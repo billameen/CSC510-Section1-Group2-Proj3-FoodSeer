@@ -34,4 +34,3 @@ public class ChatRequestDto {
         this.message = message;
     }
 }
-

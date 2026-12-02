@@ -29,7 +29,9 @@ describe('TicketBoard', () => {
 
   test('a ticket turns amber at the amber minute and red at the red minute', () => {
     // 9:58 old, amber at 10 min, red at 20 min.
-    render(<TicketBoard board={boardWith([ticket(1, 598)])} cap={8} amberMinutes={10} redMinutes={20} />);
+    render(
+      <TicketBoard board={boardWith([ticket(1, 598)])} cap={8} amberMinutes={10} redMinutes={20} />,
+    );
     const level = () => screen.getByTestId('ticket-1').getAttribute('data-level');
 
     expect(level()).toBe('ok');
@@ -56,12 +58,18 @@ describe('TicketBoard', () => {
     render(
       <TicketBoard
         board={boardWith([
-          ticket(2, 30, { status: 'Claimed', driverUsername: 'demo_driver1', allergy: true, allergyRestrictions: 'PEANUTS', staffAcknowledged: true }),
+          ticket(2, 30, {
+            status: 'Claimed',
+            driverUsername: 'demo_driver1',
+            allergy: true,
+            allergyRestrictions: 'PEANUTS',
+            staffAcknowledged: true,
+          }),
         ])}
         cap={8}
         amberMinutes={10}
         redMinutes={20}
-      />
+      />,
     );
     const t = screen.getByTestId('ticket-2');
     expect(t).toHaveTextContent('2× PAD THAI');
@@ -77,6 +85,10 @@ describe('TicketBoard', () => {
     expect(screen.getAllByTestId(/ticket-/)).toHaveLength(3);
     expect(screen.getByText('+2 more')).toBeInTheDocument();
     // Oldest first: tickets 1, 2, 3 are the oldest.
-    expect(screen.getAllByTestId(/ticket-/).map((el) => el.dataset.testid)).toEqual(['ticket-1', 'ticket-2', 'ticket-3']);
+    expect(screen.getAllByTestId(/ticket-/).map((el) => el.dataset.testid)).toEqual([
+      'ticket-1',
+      'ticket-2',
+      'ticket-3',
+    ]);
   });
 });

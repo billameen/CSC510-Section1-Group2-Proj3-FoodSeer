@@ -1,0 +1,55 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- Style rules for the backend, checked in CI by the "Style" workflow:
+       cd food-seer-backend && mvn checkstyle:check -->
+<module name="Checker">
+  <property name="severity" value="error"/>
+  <property name="fileExtensions" value="java"/>
+  <!-- Lets one method opt out of one rule with @SuppressWarnings("checkstyle:RuleName"). -->
+  <module name="SuppressWarningsFilter"/>
+  <module name="FileTabCharacter"/>
+  <module name="NewlineAtEndOfFile"/>
+  <module name="LineLength"><property name="max" value="140"/><property name="ignorePattern" value="^\s*(import|package|//|\*|/\*)|https?://"/></module>
+  <module name="TreeWalker">
+    <module name="SuppressWarningsHolder"/>
+    <!-- import static ...Assertions.* / Mockito.* is normal in tests, and the JPA and
+         Spring Web annotation packages are imported whole by convention. -->
+    <module name="AvoidStarImport">
+      <property name="allowStaticMemberImports" value="true"/>
+      <property name="excludes" value="jakarta.persistence,org.springframework.web.bind.annotation"/>
+    </module>
+    <module name="RedundantImport"/>
+    <module name="UnusedImports"/>
+    <module name="IllegalImport"/>
+    <module name="TypeName"/>
+    <module name="MethodName"><property name="format" value="^[a-z][a-zA-Z0-9_]*$"/></module>
+    <module name="MemberName"/>
+    <module name="ParameterName"/>
+    <module name="LocalVariableName"/>
+    <!-- Loggers are named logger/log by convention, not LOGGER. -->
+    <module name="ConstantName"><property name="format" value="^([A-Z][A-Z0-9]*(_[A-Z0-9]+)*|logger|log)$"/></module>
+    <module name="StaticVariableName"/>
+    <module name="NeedBraces"/>
+    <module name="EmptyStatement"/>
+    <module name="EmptyBlock"><property name="option" value="text"/></module>
+    <module name="EqualsHashCode"/>
+    <module name="CovariantEquals"/>
+    <module name="StringLiteralEquality"/>
+    <module name="SimplifyBooleanExpression"/>
+    <module name="SimplifyBooleanReturn"/>
+    <module name="OneStatementPerLine"/>
+    <module name="MultipleVariableDeclarations"/>
+    <module name="InnerAssignment"/>
+    <module name="FallThrough"/>
+    <module name="DefaultComesLast"/>
+    <module name="MissingSwitchDefault"/>
+    <module name="UpperEll"/>
+    <module name="ArrayTypeStyle"/>
+    <module name="ModifierOrder"/>
+    <module name="AvoidNestedBlocks"/>
+    <module name="MethodLength"><property name="max" value="150"/></module>
+    <module name="ParameterNumber"><property name="max" value="10"/></module>
+  </module>
+</module>

@@ -15,8 +15,17 @@ import { Chart } from 'react-chartjs-2';
 import { STATUS_COLORS, weekdayShort } from './planUtils';
 
 // A bar chart with a target line needs both controllers registered.
-ChartJS.register(BarController, LineController, BarElement, LineElement, PointElement, CategoryScale, LinearScale,
-  Tooltip, Legend);
+ChartJS.register(
+  BarController,
+  LineController,
+  BarElement,
+  LineElement,
+  PointElement,
+  CategoryScale,
+  LinearScale,
+  Tooltip,
+  Legend,
+);
 
 /** Planned calories per day as bars colored by how close each day is, against the daily target line. */
 const WeeklyCaloriesChart = ({ days }) => {

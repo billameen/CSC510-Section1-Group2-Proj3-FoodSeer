@@ -50,7 +50,7 @@ const renderPage = () =>
       <LiveUpdatesProvider createConnection={createConnection}>
         <DriverDashboard />
       </LiveUpdatesProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 
 describe('DriverDashboard live updates', () => {
@@ -69,7 +69,9 @@ describe('DriverDashboard live updates', () => {
     renderPage();
     expect(await screen.findByText(/Order #1/)).toBeInTheDocument();
 
-    act(() => live.onEvent({ type: 'order.event', id: 10, data: { orderId: 1, event: 'CLAIMED' } }));
+    act(() =>
+      live.onEvent({ type: 'order.event', id: 10, data: { orderId: 1, event: 'CLAIMED' } }),
+    );
 
     await waitFor(() => expect(screen.queryByText(/Order #1/)).not.toBeInTheDocument());
     expect(screen.getByText(/Order #2/)).toBeInTheDocument();

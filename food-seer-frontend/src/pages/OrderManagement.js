@@ -6,7 +6,7 @@ import {
   cancelOrder,
   getCurrentUser,
   acknowledgeAllergyHandoff,
-  getAllergyHandoffStatus
+  getAllergyHandoffStatus,
 } from '../services/api';
 import { staffCanCancel, statusBadge } from '../data/orderStatus';
 import { useLiveRefresh, LiveStatus } from '../live/LiveUpdates';
@@ -41,23 +41,20 @@ const OrderManagement = () => {
       if (user.role === 'ROLE_STAFF') {
         const statusEntries = await Promise.all(
           unfulfilled
-            .filter(order => order.allergyRestrictions?.trim())
-            .map(async order => {
+            .filter((order) => order.allergyRestrictions?.trim())
+            .map(async (order) => {
               try {
                 const status = await getAllergyHandoffStatus(order.id);
                 return [order.id, status];
               } catch (error) {
-                console.error(
-                  `Failed to load allergy status for order ${order.id}:`,
-                    error
-                );
+                console.error(`Failed to load allergy status for order ${order.id}:`, error);
                 return [order.id, null];
               }
-            })
-          );
+            }),
+        );
 
-          setAllergyStatus(Object.fromEntries(statusEntries));
-        }
+        setAllergyStatus(Object.fromEntries(statusEntries));
+      }
     } catch (error) {
       console.error('Error fetching orders:', error);
       navigate('/');
@@ -74,24 +71,24 @@ const OrderManagement = () => {
   useLiveRefresh(['order.event'], fetchOrders);
 
   const handleAcknowledgeAllergy = async (orderId) => {
-  setProcessing(prev => ({ ...prev, [orderId]: true }));
+    setProcessing((prev) => ({ ...prev, [orderId]: true }));
 
-  try {
-    await acknowledgeAllergyHandoff(orderId);
-    alert('Allergy warning acknowledged successfully!');
-    await fetchOrders();
-  } catch (error) {
-    console.error('Allergy acknowledgment failed:', error);
-    alert(error.message || 'Failed to acknowledge allergy warning.');
-  } finally {
-    setProcessing(prev => ({ ...prev, [orderId]: false }));
-  }
-};
+    try {
+      await acknowledgeAllergyHandoff(orderId);
+      alert('Allergy warning acknowledged successfully!');
+      await fetchOrders();
+    } catch (error) {
+      console.error('Allergy acknowledgment failed:', error);
+      alert(error.message || 'Failed to acknowledge allergy warning.');
+    } finally {
+      setProcessing((prev) => ({ ...prev, [orderId]: false }));
+    }
+  };
 
   const handleCancelOrder = async (orderId) => {
     if (!window.confirm('Cancel this order? Its items go back into stock.')) return;
 
-    setProcessing(prev => ({ ...prev, [orderId]: true }));
+    setProcessing((prev) => ({ ...prev, [orderId]: true }));
 
     try {
       await cancelOrder(orderId);
@@ -101,29 +98,33 @@ const OrderManagement = () => {
       alert(error.message || 'Failed to cancel order. Please try again.');
       await fetchOrders();
     } finally {
-      setProcessing(prev => ({ ...prev, [orderId]: false }));
+      setProcessing((prev) => ({ ...prev, [orderId]: false }));
     }
   };
 
   const getTotalPrice = (order) => order.foods.reduce((total, food) => total + food.price, 0);
 
-  if (loading) return <div className="staff-dashboard-container"><div className="loading">Loading orders...</div></div>;
+  if (loading)
+    return (
+      <div className="staff-dashboard-container">
+        <div className="loading">Loading orders...</div>
+      </div>
+    );
 
   const displayOrders = view === 'unfulfilled' ? unfulfilledOrders : fulfilledOrders;
 
   return (
     <div className="staff-dashboard-container">
       <div className="dashboard-header">
-        <h1>📦 Order Management <LiveStatus /></h1>
+        <h1>
+          📦 Order Management <LiveStatus />
+        </h1>
         <div style={{ display: 'flex', gap: '10px' }}>
           <button className="dashboard-button" onClick={() => navigate('/command-center')}>
             🍳 Command Center
           </button>
           {/* The static report is admin-only (see App.js) */}
-          <button 
-            className="dashboard-button" 
-            onClick={() => navigate('/order-dashboard')}
-          >
+          <button className="dashboard-button" onClick={() => navigate('/order-dashboard')}>
             📊 Order report
           </button>
           <button className="back-button" onClick={() => navigate('/inventory-management')}>
@@ -168,8 +169,11 @@ const OrderManagement = () => {
         </div>
       ) : (
         <div className="orders-section">
-          {displayOrders.map(order => (
-            <div key={order.id} className={`order-card ${view === 'unfulfilled' ? 'pending' : 'completed'}`}>
+          {displayOrders.map((order) => (
+            <div
+              key={order.id}
+              className={`order-card ${view === 'unfulfilled' ? 'pending' : 'completed'}`}
+            >
               <div className="order-header">
                 <div className="order-title">
                   <h3>{order.name || `Order #${order.id}`}</h3>
@@ -207,8 +211,7 @@ const OrderManagement = () => {
                   <h4>Dietary Restriction Warning</h4>
 
                   <p>
-                    <strong>Customer restrictions:</strong>{' '}
-                    {order.allergyRestrictions}
+                    <strong>Customer restrictions:</strong> {order.allergyRestrictions}
                   </p>
 
                   {allergyStatus[order.id]?.staffAcknowledged ? (
@@ -216,7 +219,7 @@ const OrderManagement = () => {
                       ✓ Restaurant allergy warning acknowledged
                     </p>
                   ) : allergyStatus[order.id] === undefined ? (
-  <p>Checking acknowledgment status...</p>
+                    <p>Checking acknowledgment status...</p>
                   ) : allergyStatus[order.id] === null ? (
                     <p>Unable to verify acknowledgment status. Please refresh.</p>
                   ) : (
@@ -225,13 +228,11 @@ const OrderManagement = () => {
                       onClick={() => handleAcknowledgeAllergy(order.id)}
                       disabled={processing[order.id]}
                     >
-                      {processing[order.id]
-                        ? 'Processing...'
-                        : 'Acknowledge Allergy Warning'}
+                      {processing[order.id] ? 'Processing...' : 'Acknowledge Allergy Warning'}
                     </button>
                   )}
-                  </div>
-                )}
+                </div>
+              )}
 
               <OrderTimeline orderId={order.id} status={order.status} />
 
@@ -250,7 +251,11 @@ const OrderManagement = () => {
                       <tr key={`${food.id}-${index}`}>
                         <td>{food.foodName}</td>
                         <td>${food.price}</td>
-                        <td>{food.allergies && food.allergies.length > 0 ? food.allergies.join(', ') : 'None'}</td>
+                        <td>
+                          {food.allergies && food.allergies.length > 0
+                            ? food.allergies.join(', ')
+                            : 'None'}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

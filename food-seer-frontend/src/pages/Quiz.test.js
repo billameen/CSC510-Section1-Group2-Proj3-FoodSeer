@@ -13,7 +13,13 @@ jest.mock('../services/api', () => ({
 }));
 
 const food = (id, foodName, price, allergies = [], amount = 5) => ({
-  id, foodName, price, allergies, amount, rating: 0, numberOfRatings: 0,
+  id,
+  foodName,
+  price,
+  allergies,
+  amount,
+  rating: 0,
+  numberOfRatings: 0,
 });
 
 const FRUIT_YOGURT = food(3, 'FRUIT YOGURT', 4);
@@ -35,7 +41,12 @@ const safeMenu = (foods, extra = {}) => ({
 
 const CUSTOMER = { id: 7, username: 'quizzer', role: 'ROLE_CUSTOMER' };
 
-const renderPage = () => render(<MemoryRouter><Quiz /></MemoryRouter>);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <Quiz />
+    </MemoryRouter>,
+  );
 
 // Every dish above is a good match for these answers, so the quiz would rank
 // any of them in the top five if it were sent.
@@ -59,9 +70,12 @@ describe('Quiz', () => {
 
   test('ranks only the dishes the server says are safe, and never reads the whole menu', async () => {
     // the server hid PEANUT COOKIE and CHOCOLATE CAKE for "peanuts, milk"
-    getSafeFoods.mockResolvedValue(safeMenu([FRUIT_YOGURT], {
-      dietaryRestrictions: 'peanuts, milk', hiddenForAllergens: 2,
-    }));
+    getSafeFoods.mockResolvedValue(
+      safeMenu([FRUIT_YOGURT], {
+        dietaryRestrictions: 'peanuts, milk',
+        hiddenForAllergens: 2,
+      }),
+    );
 
     renderPage();
     await answerQuiz();
@@ -76,7 +90,9 @@ describe('Quiz', () => {
     // The server never sends a MILK dish to a MILK customer. Sending one here
     // shows the page does not filter again, so it cannot disagree with the
     // server about what is safe.
-    getSafeFoods.mockResolvedValue(safeMenu([CHOCOLATE_CAKE, FRUIT_YOGURT], { dietaryRestrictions: 'MILK' }));
+    getSafeFoods.mockResolvedValue(
+      safeMenu([CHOCOLATE_CAKE, FRUIT_YOGURT], { dietaryRestrictions: 'MILK' }),
+    );
 
     renderPage();
     await answerQuiz();
@@ -85,9 +101,13 @@ describe('Quiz', () => {
   });
 
   test('shows the saved budget tier and how many dishes the allergies hid', async () => {
-    getSafeFoods.mockResolvedValue(safeMenu([FRUIT_YOGURT], {
-      costPreference: 'premium', dietaryRestrictions: 'peanuts, vegan', hiddenForAllergens: 18,
-    }));
+    getSafeFoods.mockResolvedValue(
+      safeMenu([FRUIT_YOGURT], {
+        costPreference: 'premium',
+        dietaryRestrictions: 'peanuts, vegan',
+        hiddenForAllergens: 18,
+      }),
+    );
 
     renderPage();
 
@@ -97,10 +117,15 @@ describe('Quiz', () => {
 
   test('results saved before an allergy was added keep only dishes the server still lists', async () => {
     // finished the quiz last week, before saving PEANUTS
-    localStorage.setItem(`quizState_${CUSTOMER.id}`, JSON.stringify({
-      currentQuestion: 4, answers: {}, isComplete: true,
-      recommendations: [PEANUT_COOKIE, { ...FRUIT_YOGURT, price: 99 }],
-    }));
+    localStorage.setItem(
+      `quizState_${CUSTOMER.id}`,
+      JSON.stringify({
+        currentQuestion: 4,
+        answers: {},
+        isComplete: true,
+        recommendations: [PEANUT_COOKIE, { ...FRUIT_YOGURT, price: 99 }],
+      }),
+    );
     getSafeFoods.mockResolvedValue(safeMenu([FRUIT_YOGURT], { dietaryRestrictions: 'PEANUTS' }));
 
     renderPage();

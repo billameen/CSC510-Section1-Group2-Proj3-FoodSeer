@@ -15,7 +15,7 @@ import FoodSeer.security.CustomUserDetailsService;
 @TestConfiguration
 @EnableWebSecurity
 public class TestSecurityConfig {
-    
+
     @Bean
     @Primary
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -27,7 +27,7 @@ public class TestSecurityConfig {
                 .requestMatchers("/api/me").authenticated()
                 .anyRequest().permitAll()
             );
-        
+
         return http.build();
     }
 

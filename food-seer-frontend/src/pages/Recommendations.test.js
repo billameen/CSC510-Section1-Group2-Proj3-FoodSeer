@@ -13,11 +13,21 @@ jest.mock('../services/api', () => ({
 }));
 
 const food = (id, foodName, price, allergies = []) => ({
-  id, foodName, price, allergies, amount: 5, rating: 0, numberOfRatings: 0,
+  id,
+  foodName,
+  price,
+  allergies,
+  amount: 5,
+  rating: 0,
+  numberOfRatings: 0,
 });
 
 const customer = (dietaryRestrictions, costPreference) => ({
-  id: 7, username: 'sam', role: 'ROLE_CUSTOMER', dietaryRestrictions, costPreference,
+  id: 7,
+  username: 'sam',
+  role: 'ROLE_CUSTOMER',
+  dietaryRestrictions,
+  costPreference,
 });
 
 const safeMenu = (foods, hidden = {}) => ({
@@ -31,7 +41,12 @@ const safeMenu = (foods, hidden = {}) => ({
   ...hidden,
 });
 
-const renderPage = () => render(<MemoryRouter><Recommendations /></MemoryRouter>);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <Recommendations />
+    </MemoryRouter>,
+  );
 
 describe('Recommendations', () => {
   beforeEach(() => {
@@ -40,17 +55,24 @@ describe('Recommendations', () => {
 
   test('shows the safe menu from the server and why the other dishes are hidden', async () => {
     getCurrentUser.mockResolvedValue(customer('peanuts, vegan', 'budget'));
-    getSafeFoods.mockResolvedValue(safeMenu([food(1, 'COFFEE', 3), food(2, 'BAGEL', 4, ['GLUTEN'])], {
-      hiddenForAllergens: 18, hiddenOutOfStock: 1, hiddenOverBudget: 10,
-    }));
+    getSafeFoods.mockResolvedValue(
+      safeMenu([food(1, 'COFFEE', 3), food(2, 'BAGEL', 4, ['GLUTEN'])], {
+        hiddenForAllergens: 18,
+        hiddenOutOfStock: 1,
+        hiddenOverBudget: 10,
+      }),
+    );
 
     renderPage();
 
     expect(await screen.findByText('COFFEE')).toBeInTheDocument();
     expect(screen.getByText('BAGEL')).toBeInTheDocument();
     expect(screen.getByText('Showing 2 of 31 dishes on the menu.')).toBeInTheDocument();
-    expect(screen.getByText('Hidden: 18 for your allergies or diet, 1 out of stock, 10 over your budget.'))
-      .toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Hidden: 18 for your allergies or diet, 1 out of stock, 10 over your budget.',
+      ),
+    ).toBeInTheDocument();
     expect(getAllFoods).not.toHaveBeenCalled();
   });
 

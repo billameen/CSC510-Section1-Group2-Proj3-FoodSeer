@@ -60,11 +60,12 @@ const pendingIncident = {
 // report form's dish checkboxes, which use the same dish names.
 const findCard = async (title) => (await screen.findByText(title)).closest('.trace-card');
 
-const renderPage = () => render(
-  <MemoryRouter>
-    <AllergyIncidents />
-  </MemoryRouter>
-);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <AllergyIncidents />
+    </MemoryRouter>,
+  );
 
 describe('AllergyIncidents', () => {
   beforeEach(() => {
@@ -105,27 +106,41 @@ describe('AllergyIncidents', () => {
   });
 
   test('reports an incident and shows the counts', async () => {
-    reportRestaurantIncident.mockResolvedValue({ incidentId: 9, exposedOrderCount: 3, notifiedCount: 1 });
+    reportRestaurantIncident.mockResolvedValue({
+      incidentId: 9,
+      exposedOrderCount: 3,
+      notifiedCount: 1,
+    });
 
     renderPage();
     userEvent.type(await screen.findByPlaceholderText('For example: Peanuts'), 'Peanuts');
     userEvent.click(screen.getByLabelText('COOKIES'));
     userEvent.click(screen.getByText('Trace and warn customers'));
 
-    expect(await screen.findByText(/Incident #9 saved\. 3 orders fell in the window, and 1 customer/))
-      .toBeInTheDocument();
-    expect(reportRestaurantIncident).toHaveBeenCalledWith('Peanuts', [30], expect.any(String), expect.any(String));
+    expect(
+      await screen.findByText(/Incident #9 saved\. 3 orders fell in the window, and 1 customer/),
+    ).toBeInTheDocument();
+    expect(reportRestaurantIncident).toHaveBeenCalledWith(
+      'Peanuts',
+      [30],
+      expect.any(String),
+      expect.any(String),
+    );
   });
 
   test('shows the backend message when reporting fails', async () => {
-    reportRestaurantIncident.mockRejectedValue(new Error('The window start must not be after the window end.'));
+    reportRestaurantIncident.mockRejectedValue(
+      new Error('The window start must not be after the window end.'),
+    );
 
     renderPage();
     userEvent.type(await screen.findByPlaceholderText('For example: Peanuts'), 'Peanuts');
     userEvent.click(screen.getByLabelText('COOKIES'));
     userEvent.click(screen.getByText('Trace and warn customers'));
 
-    expect(await screen.findByText('The window start must not be after the window end.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('The window start must not be after the window end.'),
+    ).toBeInTheDocument();
   });
 
   test('acknowledging needs an offer, then sends it', async () => {
@@ -133,7 +148,9 @@ describe('AllergyIncidents', () => {
 
     renderPage();
     userEvent.click(await screen.findByText('Acknowledge'));
-    expect(await screen.findByText(/Please describe what the restaurant offers/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Please describe what the restaurant offers/),
+    ).toBeInTheDocument();
     expect(acknowledgeIncident).not.toHaveBeenCalled();
 
     userEvent.type(screen.getByPlaceholderText(/What do you offer/), 'Full refund');
@@ -162,7 +179,9 @@ describe('AllergyIncidents', () => {
     const card = await findCard('Incident #5: PEANUT');
     userEvent.click(within(card).getByText('Confirm and warn customers'));
 
-    expect(await screen.findByText(/Please tick the dish that carried the allergen/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Please tick the dish that carried the allergen/),
+    ).toBeInTheDocument();
     expect(confirmIncident).not.toHaveBeenCalled();
   });
 
@@ -175,23 +194,27 @@ describe('AllergyIncidents', () => {
     userEvent.click(within(card).getByLabelText('COOKIES'));
     userEvent.click(within(card).getByText('Confirm and warn customers'));
 
-    expect(await screen.findByText(/Incident #5 confirmed\. 1 order fell in the window, and 1 customer/))
-      .toBeInTheDocument();
+    expect(
+      await screen.findByText(/Incident #5 confirmed\. 1 order fell in the window, and 1 customer/),
+    ).toBeInTheDocument();
     expect(confirmIncident).toHaveBeenCalledWith(5, [30]);
     expect(getIncidents).toHaveBeenCalledTimes(2);
   });
 
   test('shows the backend message when confirming fails', async () => {
     getIncidents.mockResolvedValue([pendingIncident]);
-    confirmIncident.mockRejectedValue(new Error('Food 99 was not in the order this reaction was reported on.'));
+    confirmIncident.mockRejectedValue(
+      new Error('Food 99 was not in the order this reaction was reported on.'),
+    );
 
     renderPage();
     const card = await findCard('Incident #5: PEANUT');
     userEvent.click(within(card).getByLabelText('COOKIES'));
     userEvent.click(within(card).getByText('Confirm and warn customers'));
 
-    expect(await screen.findByText('Food 99 was not in the order this reaction was reported on.'))
-      .toBeInTheDocument();
+    expect(
+      await screen.findByText('Food 99 was not in the order this reaction was reported on.'),
+    ).toBeInTheDocument();
   });
 
   test('dismissing asks first and does nothing if staff cancel', async () => {
@@ -209,20 +232,28 @@ describe('AllergyIncidents', () => {
 
   test('dismissing closes the report without warning anyone', async () => {
     getIncidents.mockResolvedValue([pendingIncident]);
-    dismissIncident.mockResolvedValue({ ...pendingIncident, status: 'DISMISSED', reviewedBy: 'staff' });
+    dismissIncident.mockResolvedValue({
+      ...pendingIncident,
+      status: 'DISMISSED',
+      reviewedBy: 'staff',
+    });
     const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
 
     renderPage();
     const card = await findCard('Incident #5: PEANUT');
     userEvent.click(within(card).getByText('Dismiss'));
 
-    expect(await screen.findByText('Incident #5 dismissed. Nobody was warned.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Incident #5 dismissed. Nobody was warned.'),
+    ).toBeInTheDocument();
     expect(dismissIncident).toHaveBeenCalledWith(5);
     confirmSpy.mockRestore();
   });
 
   test('a dismissed report shows who dismissed it and has no actions', async () => {
-    getIncidents.mockResolvedValue([{ ...pendingIncident, status: 'DISMISSED', reviewedBy: 'staff1' }]);
+    getIncidents.mockResolvedValue([
+      { ...pendingIncident, status: 'DISMISSED', reviewedBy: 'staff1' },
+    ]);
 
     renderPage();
     const card = await findCard('Incident #5: PEANUT');

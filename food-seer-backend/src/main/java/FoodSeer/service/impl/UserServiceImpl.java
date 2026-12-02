@@ -56,7 +56,9 @@ public class UserServiceImpl implements UserService {
     public User updateUserRole(final Long id, final String role) {
         final UserRole newRole = UserRole.parse(role);
         final Optional<User> u = userRepository.findById(id).filter(User::isActive);
-        if (u.isEmpty()) return null;
+        if (u.isEmpty()) {
+            return null;
+        }
         final User user = u.get();
         if (isLastAdmin(user) && newRole != UserRole.ADMIN) {
             throw new IllegalStateException("You cannot remove the last admin. Make someone else an admin first.");
@@ -113,7 +115,9 @@ public class UserServiceImpl implements UserService {
         // Null or blank clears the preference, which means no limit.
         final BudgetTier tier = BudgetTier.parse(costPreference);
         final Optional<User> u = userRepository.findByUsername(username);
-        if (u.isEmpty()) return null;
+        if (u.isEmpty()) {
+            return null;
+        }
         final User user = u.get();
         user.setCostPreference(tier == null ? null : tier.value());
         user.setDietaryRestrictions(dietaryRestrictions);

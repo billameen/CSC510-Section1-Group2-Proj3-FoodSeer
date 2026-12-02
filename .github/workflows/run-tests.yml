@@ -9,6 +9,9 @@ name: Build & Test FoodSeer
 #   e2e       - the Selenium tests (mvn test -Pe2e) against the real stack:
 #               the built React app on :3000, the backend the tests start on
 #               :8080, and MySQL. Runs only after the other two pass.
+#   badge     - on pushes to development only: counts the results of all
+#               three and publishes the README's "tests" badge to the
+#               `badges` branch.
 
 on:
   push:
@@ -107,7 +110,14 @@ jobs:
 
       - name: Run Jest with coverage
         working-directory: food-seer-frontend
-        run: npm test -- --coverage --watchAll=false
+        run: npm test -- --coverage --watchAll=false --json --outputFile=jest-results.json
+
+      - name: Upload Jest results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-jest-results
+          path: food-seer-frontend/jest-results.json
 
       - name: Build (ESLint warnings fail it)
         working-directory: food-seer-frontend
@@ -203,3 +213,32 @@ jobs:
           name: End-to-end tests
           path: food-seer-backend/target/surefire-reports/*.xml
           reporter: java-junit
+
+  badge:
+    name: Publish test count badge
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, e2e]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/development'
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download test results
+        uses: actions/download-artifact@v4
+        with:
+          path: results
+
+      - name: Count tests and publish the badge
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          args=()
+          for d in results/backend-junit-results results/e2e-junit-results; do
+            [ -d "$d" ] && args+=(--junit "$d")
+          done
+          [ -f results/frontend-jest-results/jest-results.json ] && args+=(--jest results/frontend-jest-results/jest-results.json)
+          python3 .github/scripts/make-badge.py tests tests.json "${args[@]}"
+          .github/scripts/publish-badge.sh tests.json

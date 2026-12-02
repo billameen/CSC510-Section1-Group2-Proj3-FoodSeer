@@ -26,8 +26,11 @@ describe('OrderTimeline', () => {
     getOrderEvents.mockResolvedValue([
       event(1, 'PLACED'),
       event(2, 'CLAIMED', { actorUsername: 'dan', actorRole: 'DRIVER' }),
-      event(3, 'ALLERGY_ACKNOWLEDGED', { actorUsername: 'sam', actorRole: 'STAFF',
-        detail: 'Restaurant staff acknowledged the allergy warning.' }),
+      event(3, 'ALLERGY_ACKNOWLEDGED', {
+        actorUsername: 'sam',
+        actorRole: 'STAFF',
+        detail: 'Restaurant staff acknowledged the allergy warning.',
+      }),
     ]);
     render(<OrderTimeline orderId={4} status="Claimed" />);
     expect(getOrderEvents).not.toHaveBeenCalled();
@@ -37,7 +40,9 @@ describe('OrderTimeline', () => {
     expect(getOrderEvents).toHaveBeenCalledWith(4);
     expect(await screen.findByText(/Order placed by alice \(customer\)/)).toBeInTheDocument();
     expect(screen.getByText(/Claimed by dan \(driver\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Restaurant staff acknowledged the allergy warning\. by sam/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Restaurant staff acknowledged the allergy warning\. by sam/),
+    ).toBeInTheDocument();
   });
 
   test('reloads when the order status changes while open', async () => {
@@ -54,7 +59,9 @@ describe('OrderTimeline', () => {
   });
 
   test('older orders say their history starts later', async () => {
-    getOrderEvents.mockResolvedValue([event(1, 'IMPORTED', { actorUsername: null, actorRole: null })]);
+    getOrderEvents.mockResolvedValue([
+      event(1, 'IMPORTED', { actorUsername: null, actorRole: null }),
+    ]);
     render(<OrderTimeline orderId={4} status="Delivered" />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Show timeline' }));

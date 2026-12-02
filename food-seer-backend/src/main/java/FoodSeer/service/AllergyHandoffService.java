@@ -1,13 +1,11 @@
 package FoodSeer.service;
 
 import FoodSeer.live.OrderEventRecorder;
-import FoodSeer.constant.OrderStatus;
 import FoodSeer.entity.AllergyAcknowledgment;
 import FoodSeer.entity.Order;
 import FoodSeer.entity.User;
 import FoodSeer.repositories.AllergyAcknowledgmentRepository;
 import FoodSeer.repositories.OrderRepository;
-import FoodSeer.service.UserService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

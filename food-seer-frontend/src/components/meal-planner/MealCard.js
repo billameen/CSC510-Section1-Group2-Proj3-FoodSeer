@@ -1,5 +1,13 @@
 import React from 'react';
-import { canChange, canDropOn, canOrder, mealLabel, slotKey, titleCase, weekdayLong } from './planUtils';
+import {
+  canChange,
+  canDropOn,
+  canOrder,
+  mealLabel,
+  slotKey,
+  titleCase,
+  weekdayLong,
+} from './planUtils';
 
 /**
  * One meal in the weekly grid: its dishes with calories, price and allergen
@@ -7,7 +15,19 @@ import { canChange, canDropOn, canOrder, mealLabel, slotKey, titleCase, weekdayL
  * another slot asks the server to trade the two; the server checks the rules
  * again, so the browser's checks are only there to keep the controls honest.
  */
-const MealCard = ({ meal, date, today, busy, flash, onSwap, onLock, onOrder, onEaten, onDragStart, onDrop }) => {
+const MealCard = ({
+  meal,
+  date,
+  today,
+  busy,
+  flash,
+  onSwap,
+  onLock,
+  onOrder,
+  onEaten,
+  onDragStart,
+  onDrop,
+}) => {
   const key = slotKey(date, meal.mealType);
   const changeable = canChange(meal, date, today);
   const droppable = canDropOn(meal, date, today);
@@ -90,17 +110,32 @@ const MealCard = ({ meal, date, today, busy, flash, onSwap, onLock, onOrder, onE
 
       <div className="mp-meal-actions">
         {changeable && (
-          <button type="button" className="mp-link" disabled={busy != null} onClick={() => onSwap(date, meal.mealType)}>
+          <button
+            type="button"
+            className="mp-link"
+            disabled={busy != null}
+            onClick={() => onSwap(date, meal.mealType)}
+          >
             {working ? 'Swapping…' : 'Swap'}
           </button>
         )}
         {canOrder(meal, date, today) && (
-          <button type="button" className="mp-link" disabled={busy != null} onClick={() => onOrder(date, meal.mealType)}>
+          <button
+            type="button"
+            className="mp-link"
+            disabled={busy != null}
+            onClick={() => onOrder(date, meal.mealType)}
+          >
             Order this meal
           </button>
         )}
         {date === today && meal.dishes.length > 0 && !meal.eaten && (
-          <button type="button" className="mp-link" disabled={busy != null} onClick={() => onEaten(date, meal.mealType)}>
+          <button
+            type="button"
+            className="mp-link"
+            disabled={busy != null}
+            onClick={() => onEaten(date, meal.mealType)}
+          >
             Mark eaten
           </button>
         )}

@@ -108,10 +108,10 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.PLACED);
         // stamp the creation time so CalorieBudgetServiceImpl can later tell which orders were placed "today"
         order.setCreatedAt(java.time.LocalDateTime.now());
-        
+
         order.setUser(currentUser);
         order.setAllergyRestrictions(currentUser.getDietaryRestrictions());
-        
+
         final Order savedOrder = orderRepository.save(order);
         timeline.placed(savedOrder, currentUser);
         return OrderMapper.mapToOrderDto(savedOrder);
@@ -178,7 +178,7 @@ public class OrderServiceImpl implements OrderService {
         if (currentUser == null) {
             throw new IllegalStateException("No authenticated user found");
         }
-        
+
         final List<Order> orders = orderRepository.findByUser(currentUser);
         return orders.stream().map(OrderMapper::mapToOrderDto).collect(Collectors.toList());
     }
@@ -195,7 +195,7 @@ public class OrderServiceImpl implements OrderService {
         if (currentUser == null) {
             throw new IllegalStateException("No authenticated user found");
         }
-        
+
         return map(orderRepository.findByUserAndStatusIn(currentUser, List.of(OrderStatus.DELIVERED)));
     }
 
@@ -212,7 +212,7 @@ public class OrderServiceImpl implements OrderService {
         if (currentUser == null) {
             throw new IllegalStateException("No authenticated user found");
         }
-        
+
         return map(orderRepository.findByUserAndStatusIn(currentUser, ACTIVE));
     }
 

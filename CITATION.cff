@@ -5,6 +5,9 @@ abstract: "A full-stack meal recommendation and ordering platform built for CSC5
 type: software
 license: MIT
 repository-code: "https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer"
+url: "https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer"
+version: "3.0.0"
+date-released: "2026-12-01"
 authors:
   - given-names: Rishabh
     family-names: Ravi Kumar
@@ -23,8 +26,10 @@ authors:
   - given-names: Andrew
     family-names: Parr
   - name: neelansp
-  - name: Tringram1
-  - name: jcgoins2
+  - given-names: Tierra
+    family-names: Ingram
+  - given-names: Chase
+    family-names: Goins
   - name: billameen
   - given-names: Siddhant
     family-names: Joshi

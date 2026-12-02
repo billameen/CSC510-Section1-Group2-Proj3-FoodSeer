@@ -53,7 +53,13 @@ const dates = Array.from({ length: 7 }, (_, i) => {
   return iso(d);
 });
 
-const dish = (foodId, foodName, calories, price, allergens = []) => ({ foodId, foodName, calories, price, allergens });
+const dish = (foodId, foodName, calories, price, allergens = []) => ({
+  foodId,
+  foodName,
+  calories,
+  price,
+  allergens,
+});
 
 const meal = (mealType, dishes, extra = {}) => ({
   mealType,
@@ -87,10 +93,14 @@ const makePlan = (overrides = {}) => ({
     calories: CALORIES[i],
     target: 2000,
     status: STATUSES[i],
-    warnings: STATUSES[i] === 'GREEN' ? [] : [`${CALORIES[i]} kcal is below your 2000 kcal target.`],
+    warnings:
+      STATUSES[i] === 'GREEN' ? [] : [`${CALORIES[i]} kcal is below your 2000 kcal target.`],
     meals: [
       meal('BREAKFAST', [dish(3, 'BAGEL', 250, 4, ['GLUTEN', 'SESAME'])]),
-      meal('LUNCH', [dish(10, 'GARDEN SALAD', 120, 10), dish(26, 'HUMMUS WRAP', 420, 9, ['WHEAT'])]),
+      meal('LUNCH', [
+        dish(10, 'GARDEN SALAD', 120, 10),
+        dish(26, 'HUMMUS WRAP', 420, 9, ['WHEAT']),
+      ]),
       meal('DINNER', [dish(19, 'STEAK', 679, 28, ['BEEF'])]),
     ],
   })),
@@ -101,7 +111,10 @@ const makePlan = (overrides = {}) => ({
 const withMeal = (plan, date, mealType, replacement) => ({
   ...plan,
   days: plan.days.map((d) =>
-    d.date !== date ? d : { ...d, meals: d.meals.map((m) => (m.mealType === mealType ? replacement : m)) }),
+    d.date !== date
+      ? d
+      : { ...d, meals: d.meals.map((m) => (m.mealType === mealType ? replacement : m)) },
+  ),
 });
 
 const cell = (date, mealType) => screen.getByTestId(`meal-${date}|${mealType}`);
@@ -110,7 +123,7 @@ const renderPage = async () => {
   render(
     <MemoryRouter>
       <MealPlanner />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
   await waitFor(() => expect(screen.queryByText(/Loading your meal plan/)).not.toBeInTheDocument());
 };
@@ -136,14 +149,21 @@ test('renders the week as a 7 x 3 grid of dish cards', async () => {
   expect(screen.getByText(/of your \$400 cap/)).toBeInTheDocument();
   expect(screen.getByText('$315')).toBeInTheDocument();
   expect(screen.getByTestId('calorie-chart')).toHaveAttribute('data-planned', CALORIES.join(','));
-  expect(screen.getByTestId('calorie-chart')).toHaveAttribute('data-target', Array(7).fill(2000).join(','));
+  expect(screen.getByTestId('calorie-chart')).toHaveAttribute(
+    'data-target',
+    Array(7).fill(2000).join(','),
+  );
 });
 
 test("colors each day's calorie bar green, amber or red", async () => {
   getCurrentMealPlan.mockResolvedValue(makePlan());
   await renderPage();
 
-  const expected = { GREEN: 'rgb(10, 172, 35)', AMBER: 'rgb(251, 179, 21)', RED: 'rgb(220, 60, 61)' };
+  const expected = {
+    GREEN: 'rgb(10, 172, 35)',
+    AMBER: 'rgb(251, 179, 21)',
+    RED: 'rgb(220, 60, 61)',
+  };
   dates.forEach((date, i) => {
     expect(screen.getByTestId(`day-${date}`)).toHaveAttribute('data-status', STATUSES[i]);
     const bar = screen.getByTestId(`bar-${date}`);
@@ -160,13 +180,16 @@ test('swap updates only the swapped cell and highlights it', async () => {
     const plan = makePlan();
     getCurrentMealPlan.mockResolvedValue(plan);
     swapPlannedMeal.mockResolvedValue(
-      withMeal(plan, today, 'LUNCH', meal('LUNCH', [dish(24, 'TOFU BOWL', 380, 12, ['SOY'])])));
+      withMeal(plan, today, 'LUNCH', meal('LUNCH', [dish(24, 'TOFU BOWL', 380, 12, ['SOY'])])),
+    );
     await renderPage();
 
     const before = cell(today, 'DINNER').textContent;
     fireEvent.click(within(cell(today, 'LUNCH')).getByRole('button', { name: 'Swap' }));
 
-    await waitFor(() => expect(within(cell(today, 'LUNCH')).getByText('Tofu Bowl')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(cell(today, 'LUNCH')).getByText('Tofu Bowl')).toBeInTheDocument(),
+    );
     expect(swapPlannedMeal).toHaveBeenCalledWith(9, today, 'LUNCH');
     expect(within(cell(today, 'LUNCH')).queryByText('Garden Salad')).not.toBeInTheDocument();
     expect(cell(today, 'DINNER').textContent).toBe(before);
@@ -190,7 +213,9 @@ test('a server refusal is shown and the grid stays as it was', async () => {
 
   userEvent.click(within(cell(today, 'LUNCH')).getByRole('button', { name: 'Swap' }));
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Nothing else on the menu fits this meal.');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Nothing else on the menu fits this meal.',
+  );
   expect(within(cell(today, 'LUNCH')).getByText('Garden Salad')).toBeInTheDocument();
 });
 
@@ -205,8 +230,13 @@ test('locking pins a meal and hides its swap button', async () => {
 
   await waitFor(() => expect(cell(today, 'LUNCH')).toHaveClass('mp-meal--locked'));
   expect(lockPlannedMeal).toHaveBeenCalledWith(9, today, 'LUNCH', true);
-  expect(within(cell(today, 'LUNCH')).getByRole('button', { name: /^Unlock / })).toHaveAttribute('aria-pressed', 'true');
-  expect(within(cell(today, 'LUNCH')).queryByRole('button', { name: 'Swap' })).not.toBeInTheDocument();
+  expect(within(cell(today, 'LUNCH')).getByRole('button', { name: /^Unlock / })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(
+    within(cell(today, 'LUNCH')).queryByRole('button', { name: 'Swap' }),
+  ).not.toBeInTheDocument();
 });
 
 test('dragging a meal onto another slot asks the server to move it', async () => {
@@ -220,7 +250,9 @@ test('dragging a meal onto another slot asks the server to move it', async () =>
   fireEvent.dragOver(cell(today, 'DINNER'), { dataTransfer });
   fireEvent.drop(cell(today, 'DINNER'), { dataTransfer });
 
-  await waitFor(() => expect(movePlannedMeal).toHaveBeenCalledWith(9, today, 'LUNCH', today, 'DINNER'));
+  await waitFor(() =>
+    expect(movePlannedMeal).toHaveBeenCalledWith(9, today, 'LUNCH', today, 'DINNER'),
+  );
   expect(cell(today, 'LUNCH')).toHaveAttribute('draggable', 'true');
 });
 
@@ -230,7 +262,9 @@ test("ordering today's meals sends one order for the day", async () => {
   orderPlannedDay.mockResolvedValue(plan);
   await renderPage();
 
-  userEvent.click(within(screen.getByTestId(`day-${today}`)).getByRole('button', { name: "Order today's meals" }));
+  userEvent.click(
+    within(screen.getByTestId(`day-${today}`)).getByRole('button', { name: "Order today's meals" }),
+  );
 
   await waitFor(() => expect(orderPlannedDay).toHaveBeenCalledWith(9, today));
   expect(await screen.findByRole('status')).toHaveTextContent('as one order');
@@ -248,7 +282,9 @@ test('earlier days and ordered meals cannot be swapped or ordered again', async 
   expect(within(dinner).queryByRole('button', { name: 'Order this meal' })).not.toBeInTheDocument();
   expect(within(dinner).getByRole('button', { name: 'Mark eaten' })).toBeInTheDocument();
   if (dates[0] !== today) {
-    expect(within(cell(dates[0], 'LUNCH')).queryByRole('button', { name: 'Swap' })).not.toBeInTheDocument();
+    expect(
+      within(cell(dates[0], 'LUNCH')).queryByRole('button', { name: 'Swap' }),
+    ).not.toBeInTheDocument();
     expect(cell(dates[0], 'LUNCH')).toHaveAttribute('draggable', 'false');
   }
 });
@@ -266,7 +302,11 @@ test('without a plan the page offers to plan the week', async () => {
   userEvent.click(screen.getByRole('button', { name: 'Plan my week' }));
 
   await waitFor(() =>
-    expect(generateMealPlan).toHaveBeenCalledWith({ dailyCalorieTarget: 1800, skipMeals: ['BREAKFAST'] }));
+    expect(generateMealPlan).toHaveBeenCalledWith({
+      dailyCalorieTarget: 1800,
+      skipMeals: ['BREAKFAST'],
+    }),
+  );
   expect(await screen.findByRole('table', { name: "This week's meals" })).toBeInTheDocument();
 });
 

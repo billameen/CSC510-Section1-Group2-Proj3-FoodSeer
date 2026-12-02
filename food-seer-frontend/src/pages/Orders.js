@@ -6,7 +6,7 @@ import {
   cancelOrder,
   rateFoodItem,
   reportCustomerReaction,
-  updateUserPreferences
+  updateUserPreferences,
 } from '../services/api'; // Added rateFoodItem
 import { ALLERGEN_SUGGESTIONS } from '../components/allergyOptions';
 import {
@@ -33,7 +33,7 @@ const Orders = () => {
   // costPreference/dailyCalorieGoal unchanged when saving a new allergy -
   // updateUserPreferences overwrites those fields if they're omitted.
   const [currentUser, setCurrentUser] = useState(null);
-  
+
   // New state to track dropdown values: { "foodId-orderId": 5 }
   const [ratings, setRatings] = useState({});
 
@@ -43,7 +43,7 @@ const Orders = () => {
   const [reactionAllergen, setReactionAllergen] = useState('');
   const [reactionSubmitting, setReactionSubmitting] = useState(false);
   const [reactionResults, setReactionResults] = useState({});
-  
+
   const navigate = useNavigate();
 
   const fetchOrders = useCallback(async () => {
@@ -51,7 +51,10 @@ const Orders = () => {
       const userData = await getCurrentUser(); // Verify authentication
       setCurrentUser(userData);
       const restrictions = userData?.dietaryRestrictions
-        ? userData.dietaryRestrictions.split(',').map((a) => a.trim()).filter((a) => a.length > 0)
+        ? userData.dietaryRestrictions
+            .split(',')
+            .map((a) => a.trim())
+            .filter((a) => a.length > 0)
         : [];
       setUserAllergies(restrictions);
       const ordersData = await getMyOrders(); // Get only current user's orders
@@ -78,8 +81,8 @@ const Orders = () => {
   const reactionAllergenSuggestions = [
     ...userAllergies,
     ...ALLERGEN_SUGGESTIONS.filter(
-      (suggestion) => !userAllergies.some((a) => a.toLowerCase() === suggestion.toLowerCase())
-    )
+      (suggestion) => !userAllergies.some((a) => a.toLowerCase() === suggestion.toLowerCase()),
+    ),
   ];
 
   const handleBack = () => {
@@ -107,13 +110,13 @@ const Orders = () => {
   // answers 409 if a driver got there first.
   const handleCancelOrder = async (orderId) => {
     if (!window.confirm('Cancel this order?')) return;
-    setCancelling(prev => ({ ...prev, [orderId]: true }));
+    setCancelling((prev) => ({ ...prev, [orderId]: true }));
     try {
       await cancelOrder(orderId);
     } catch (error) {
       alert(error.message || 'Could not cancel this order.');
     } finally {
-      setCancelling(prev => ({ ...prev, [orderId]: false }));
+      setCancelling((prev) => ({ ...prev, [orderId]: false }));
       fetchOrders();
     }
   };
@@ -125,7 +128,7 @@ const Orders = () => {
   // --- NEW RATING HANDLERS ---
 
   const handleRatingChange = (key, value) => {
-    setRatings(prev => ({ ...prev, [key]: value }));
+    setRatings((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSubmitRating = async (orderId, foodId) => {
@@ -135,17 +138,17 @@ const Orders = () => {
 
     try {
       await rateFoodItem(orderId, foodId, ratingValue);
-      alert("Rating submitted successfully! ⭐");
-      
+      alert('Rating submitted successfully! ⭐');
+
       // Refresh orders to update the "ratedFoodIds" list and disable the button
-      fetchOrders(); 
+      fetchOrders();
     } catch (error) {
-        // Handle the 409 or 400 errors from backend
-        if (error.message && error.message.includes("already rated")) {
-             alert("You have already rated this item.");
-        } else {
-             alert("Error submitting rating: " + error.message);
-        }
+      // Handle the 409 or 400 errors from backend
+      if (error.message && error.message.includes('already rated')) {
+        alert('You have already rated this item.');
+      } else {
+        alert('Error submitting rating: ' + error.message);
+      }
     }
   };
 
@@ -163,7 +166,10 @@ const Orders = () => {
 
   const handleReportReaction = async (orderId) => {
     if (reactionAllergen.trim() === '') {
-      setReactionResults({ ...reactionResults, [orderId]: { ok: false, text: 'Please enter the allergen you reacted to.' } });
+      setReactionResults({
+        ...reactionResults,
+        [orderId]: { ok: false, text: 'Please enter the allergen you reacted to.' },
+      });
       return;
     }
     setReactionSubmitting(true);
@@ -177,7 +183,11 @@ const Orders = () => {
       const wasAlreadyKnown = userAllergies.some((a) => a.toUpperCase() === normalizedAllergen);
       if (!wasAlreadyKnown && currentUser) {
         const updatedRestrictions = [...userAllergies, normalizedAllergen].join(', ');
-        await updateUserPreferences(currentUser.costPreference, updatedRestrictions, currentUser.dailyCalorieGoal);
+        await updateUserPreferences(
+          currentUser.costPreference,
+          updatedRestrictions,
+          currentUser.dailyCalorieGoal,
+        );
         setUserAllergies((prev) => [...prev, normalizedAllergen]);
         // Saved on the customer's own profile only. The shared allergen list
         // that staff tag dishes with is staff/admin-only.
@@ -187,10 +197,13 @@ const Orders = () => {
         ...reactionResults,
         [orderId]: {
           ok: true,
-          text: 'Thank you. The restaurant has been notified. Staff will check which dish caused it, and then '
-            + 'other customers who may have been exposed will get a private notice. '
-            + 'If you feel unwell, please seek medical care.'
-            + (wasAlreadyKnown ? '' : ` We've also added "${normalizedAllergen}" to your saved allergies.`),
+          text:
+            'Thank you. The restaurant has been notified. Staff will check which dish caused it, and then ' +
+            'other customers who may have been exposed will get a private notice. ' +
+            'If you feel unwell, please seek medical care.' +
+            (wasAlreadyKnown
+              ? ''
+              : ` We've also added "${normalizedAllergen}" to your saved allergies.`),
         },
       });
       closeReactionForm();
@@ -214,7 +227,9 @@ const Orders = () => {
   return (
     <div className="orders-container">
       <div className="orders-header">
-        <h1>📦 My Orders <LiveStatus /></h1>
+        <h1>
+          📦 My Orders <LiveStatus />
+        </h1>
         <div className="header-actions">
           <button className="create-button" onClick={handleCreateOrder}>
             Create New Order
@@ -261,7 +276,7 @@ const Orders = () => {
         </div>
       ) : (
         <div className="orders-list">
-          {filteredOrders.map(order => (
+          {filteredOrders.map((order) => (
             <div key={order.id} className="order-card">
               <div className="order-header">
                 <h3>{order.name || `Order #${order.id}`}</h3>
@@ -280,12 +295,18 @@ const Orders = () => {
                   )}
                 </div>
               </div>
-              
+
               <div className="order-details">
                 <div className="order-info">
-                  <p><strong>Order ID:</strong> #{order.id}</p>
-                  <p><strong>Total Items:</strong> {order.foods.length}</p>
-                  <p><strong>Total Price:</strong> ${getTotalPrice(order)}</p>
+                  <p>
+                    <strong>Order ID:</strong> #{order.id}
+                  </p>
+                  <p>
+                    <strong>Total Items:</strong> {order.foods.length}
+                  </p>
+                  <p>
+                    <strong>Total Price:</strong> ${getTotalPrice(order)}
+                  </p>
 
                   {/* Allergy reaction report */}
                   {reactionOrderId === order.id ? (
@@ -314,7 +335,10 @@ const Orders = () => {
                       </button>
                     </div>
                   ) : (
-                    <button className="trace-report-button" onClick={() => openReactionForm(order.id)}>
+                    <button
+                      className="trace-report-button"
+                      onClick={() => openReactionForm(order.id)}
+                    >
                       ⚠️ Report an allergic reaction
                     </button>
                   )}
@@ -332,62 +356,81 @@ const Orders = () => {
                   {/* Changed <ul> to <div> for better layout control */}
                   <div className="food-list-container">
                     {order.foods.map((food, index) => {
-                      
                       // --- RATING LOGIC ---
                       // Check if backend says this ID is already rated
                       const isRated = order.ratedFoodIds && order.ratedFoodIds.includes(food.id);
                       // Only allow rating once the driver has delivered it, and once per dish
                       // (the backend enforces both and answers 409 otherwise)
                       const canRate = order.status === ORDER_STATUS.DELIVERED && !isRated;
-                      
+
                       const uniqueKey = `${food.id}-${order.id}`;
 
                       return (
-                        <div key={`${food.id}-${index}`} className="food-item-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px dotted #eee' }}>
-                          
+                        <div
+                          key={`${food.id}-${index}`}
+                          className="food-item-row"
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '10px 0',
+                            borderBottom: '1px dotted #eee',
+                          }}
+                        >
                           {/* Left Side: Food Info */}
                           <div className="food-info-left">
-                             <span style={{ fontWeight: 'bold' }}>{food.foodName}</span> 
-                             <span style={{ marginLeft: '10px', color: '#666' }}>${food.price}</span>
-                             {/* Removed Average Rating Display as requested */}
+                            <span style={{ fontWeight: 'bold' }}>{food.foodName}</span>
+                            <span style={{ marginLeft: '10px', color: '#666' }}>${food.price}</span>
+                            {/* Removed Average Rating Display as requested */}
                           </div>
 
                           {/* Right Side: Rating Controls */}
                           <div className="food-rating-right">
-                             {isRated ? (
-                               <button disabled className="btn-disabled" style={{ backgroundColor: '#eee', color: '#888', border: '1px solid #ddd', padding: '5px 10px', cursor: 'not-allowed' }}>
-                                 Rated ✅
-                               </button>
-                             ) : (
-                               canRate ? (
-                                 <div style={{ display: 'flex', gap: '5px' }}>
-                                   <select 
-                                      value={ratings[uniqueKey] || 5}
-                                      onChange={(e) => handleRatingChange(uniqueKey, e.target.value)}
-                                      style={{ padding: '5px', borderRadius: '4px' }}
-                                   >
-                                      {/* Generate options from 5 down to 0.5 in 0.5 steps */}
-                                      {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(val => (
-                                        <option key={val} value={val}>{val} ★</option>
-                                      ))}
-                                   </select>
-                                   <button 
-                                      onClick={() => handleSubmitRating(order.id, food.id)}
-                                      className="create-button" // Reusing your green button style
-                                      style={{ padding: '5px 10px', fontSize: '0.9rem' }}
-                                   >
-                                      Rate
-                                   </button>
-                                 </div>
-                               ) : (
-                                 // If order is pending
-                                 <span style={{ fontSize: '0.85rem', color: '#999', fontStyle: 'italic' }}>
-                                   {isActive(order) ? "Wait for delivery" : ""}
-                                 </span>
-                               )
-                             )}
+                            {isRated ? (
+                              <button
+                                disabled
+                                className="btn-disabled"
+                                style={{
+                                  backgroundColor: '#eee',
+                                  color: '#888',
+                                  border: '1px solid #ddd',
+                                  padding: '5px 10px',
+                                  cursor: 'not-allowed',
+                                }}
+                              >
+                                Rated ✅
+                              </button>
+                            ) : canRate ? (
+                              <div style={{ display: 'flex', gap: '5px' }}>
+                                <select
+                                  value={ratings[uniqueKey] || 5}
+                                  onChange={(e) => handleRatingChange(uniqueKey, e.target.value)}
+                                  style={{ padding: '5px', borderRadius: '4px' }}
+                                >
+                                  {/* Generate options from 5 down to 0.5 in 0.5 steps */}
+                                  {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((val) => (
+                                    <option key={val} value={val}>
+                                      {val} ★
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  onClick={() => handleSubmitRating(order.id, food.id)}
+                                  className="create-button" // Reusing your green button style
+                                  style={{ padding: '5px 10px', fontSize: '0.9rem' }}
+                                >
+                                  Rate
+                                </button>
+                              </div>
+                            ) : (
+                              // If order is pending
+                              <span
+                                style={{ fontSize: '0.85rem', color: '#999', fontStyle: 'italic' }}
+                              >
+                                {isActive(order) ? 'Wait for delivery' : ''}
+                              </span>
+                            )}
                           </div>
-
                         </div>
                       );
                     })}

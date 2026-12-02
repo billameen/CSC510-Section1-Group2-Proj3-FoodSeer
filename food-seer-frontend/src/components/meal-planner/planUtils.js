@@ -18,15 +18,19 @@ const parseIso = (iso) => {
   return new Date(y, m - 1, d);
 };
 
-export const weekdayShort = (iso) => parseIso(iso).toLocaleDateString('en-US', { weekday: 'short' });
+export const weekdayShort = (iso) =>
+  parseIso(iso).toLocaleDateString('en-US', { weekday: 'short' });
 
 export const weekdayLong = (iso) => parseIso(iso).toLocaleDateString('en-US', { weekday: 'long' });
 
-export const dayOfMonth = (iso) => parseIso(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+export const dayOfMonth = (iso) =>
+  parseIso(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 // 'CHICKEN WRAP' -> 'Chicken Wrap'
 export const titleCase = (name) =>
-  (name || '').toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase());
+  (name || '')
+    .toLowerCase()
+    .replace(/(^|[^a-z0-9])([a-z])/g, (m, sep, ch) => sep + ch.toUpperCase());
 
 export const mealLabel = (mealType) =>
   (MEAL_TYPES.find((m) => m.value === mealType) || { label: mealType }).label;

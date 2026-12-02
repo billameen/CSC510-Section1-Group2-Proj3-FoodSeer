@@ -19,28 +19,82 @@ jest.mock('../services/api', () => ({
 jest.mock('react-chartjs-2', () => {
   const mockReact = require('react');
   const chart = (kind) => (props) =>
-    mockReact.createElement('div', { 'data-testid': `chart-${kind}`, 'data-label': props.data.datasets[0].label });
+    mockReact.createElement('div', {
+      'data-testid': `chart-${kind}`,
+      'data-label': props.data.datasets[0].label,
+    });
   return { Line: chart('line'), Bar: chart('bar') };
 });
 
-const days = ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'];
+const days = [
+  '2026-11-24',
+  '2026-11-25',
+  '2026-11-26',
+  '2026-11-27',
+  '2026-11-28',
+  '2026-11-29',
+  '2026-11-30',
+];
 
 const summary = (overrides = {}) => ({
   window: 'today',
-  config: { targetMinutes: 45, lowStockThreshold: 10, ticketAmberMinutes: 10, ticketRedMinutes: 20, boardColumnCap: 8 },
-  totals: { orders: 214, delivered: 190, cancelled: 12, open: 12, onTime: 171, onTimePercent: 90, cancelRate: 5.6, revenue: 3120.5, avgDeliverySeconds: 2040 },
+  config: {
+    targetMinutes: 45,
+    lowStockThreshold: 10,
+    ticketAmberMinutes: 10,
+    ticketRedMinutes: 20,
+    boardColumnCap: 8,
+  },
+  totals: {
+    orders: 214,
+    delivered: 190,
+    cancelled: 12,
+    open: 12,
+    onTime: 171,
+    onTimePercent: 90,
+    cancelRate: 5.6,
+    revenue: 3120.5,
+    avgDeliverySeconds: 2040,
+  },
   statusCounts: {},
   stages: [
     { stage: 'claim', label: 'Placed → Claimed', count: 200, avgSeconds: 240, p90Seconds: 400 },
-    { stage: 'pickup', label: 'Claimed → Picked Up', count: 195, avgSeconds: 800, p90Seconds: 1000 },
-    { stage: 'delivery', label: 'Picked Up → Delivered', count: 190, avgSeconds: 1000, p90Seconds: 1500 },
+    {
+      stage: 'pickup',
+      label: 'Claimed → Picked Up',
+      count: 195,
+      avgSeconds: 800,
+      p90Seconds: 1000,
+    },
+    {
+      stage: 'delivery',
+      label: 'Picked Up → Delivered',
+      count: 190,
+      avgSeconds: 1000,
+      p90Seconds: 1500,
+    },
     { stage: 'total', label: 'Placed → Delivered', count: 190, avgSeconds: 2040, p90Seconds: 2700 },
   ],
   ordersPerHour: { today: Array(24).fill(3), yesterday: Array(24).fill(4) },
-  daily: days.map((date, i) => ({ date, orders: 200 + i, avgDeliverySeconds: 2000, onTimePercent: 90, revenue: 3000, cancelRate: 6 })),
+  daily: days.map((date, i) => ({
+    date,
+    orders: 200 + i,
+    avgDeliverySeconds: 2000,
+    onTimePercent: 90,
+    revenue: 3000,
+    cancelRate: 6,
+  })),
   topDishes: [{ foodId: 1, name: 'COFFEE', quantity: 40, revenue: 120 }],
   lowStock: [{ foodId: 5, name: 'YOGURT', amount: 4, threshold: 10 }],
-  openIncidents: [{ id: 3, allergen: 'PEANUTS', status: 'PENDING_REVIEW', source: 'CUSTOMER', exposedOrderCount: 2 }],
+  openIncidents: [
+    {
+      id: 3,
+      allergen: 'PEANUTS',
+      status: 'PENDING_REVIEW',
+      source: 'CUSTOMER',
+      exposedOrderCount: 2,
+    },
+  ],
   ...overrides,
 });
 
@@ -75,12 +129,13 @@ const renderPage = async () => {
           <Route path="/allergy-incidents" element={<h1>Allergy Incidents page</h1>} />
         </Routes>
       </LiveUpdatesProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
   await act(async () => {});
 };
 
-const push = (type, data, id = Math.floor(Math.random() * 1e6)) => act(() => live.onEvent({ type, id, data }));
+const push = (type, data, id = Math.floor(Math.random() * 1e6)) =>
+  act(() => live.onEvent({ type, id, data }));
 
 const column = (name) => screen.getByTestId(`column-${name}`);
 
@@ -106,7 +161,10 @@ describe('CommandCenter', () => {
     expect(screen.getByRole('group', { name: 'Cancel rate' })).toHaveTextContent('5.6%');
     // 5 sparklines + orders per hour; stage times + top dishes.
     expect(screen.getAllByTestId('chart-line')).toHaveLength(6);
-    expect(screen.getAllByTestId('chart-bar').map((el) => el.dataset.label)).toEqual(['Average', 'Units ordered']);
+    expect(screen.getAllByTestId('chart-bar').map((el) => el.dataset.label)).toEqual([
+      'Average',
+      'Units ordered',
+    ]);
 
     expect(within(column('Placed')).getByTestId('ticket-1')).toBeInTheDocument();
     expect(within(column('Picked Up')).getByTestId('ticket-2')).toBeInTheDocument();
@@ -119,7 +177,12 @@ describe('CommandCenter', () => {
     await renderPage();
     await screen.findByTestId('ticket-1');
 
-    push('order.event', { orderId: 1, event: 'CLAIMED', status: 'Claimed', driverUsername: 'demo_driver2' });
+    push('order.event', {
+      orderId: 1,
+      event: 'CLAIMED',
+      status: 'Claimed',
+      driverUsername: 'demo_driver2',
+    });
 
     expect(within(column('Claimed')).getByTestId('ticket-1')).toHaveTextContent('demo_driver2');
     expect(within(column('Placed')).queryByTestId('ticket-1')).not.toBeInTheDocument();
@@ -129,7 +192,9 @@ describe('CommandCenter', () => {
   test('a new order is read from the server and appears in Placed', async () => {
     await renderPage();
     await screen.findByTestId('ticket-1');
-    getOpsBoard.mockResolvedValue(board(ticket(1, 'Placed'), ticket(2, 'Picked Up'), ticket(9, 'Placed', 1)));
+    getOpsBoard.mockResolvedValue(
+      board(ticket(1, 'Placed'), ticket(2, 'Picked Up'), ticket(9, 'Placed', 1)),
+    );
 
     push('order.event', { orderId: 9, event: 'PLACED', status: 'Placed' });
 
@@ -150,8 +215,17 @@ describe('CommandCenter', () => {
   });
 
   test('more tickets than the cap show "+N more"', async () => {
-    getOpsSummary.mockResolvedValue(summary({ config: { ...summary().config, boardColumnCap: 2 } }));
-    getOpsBoard.mockResolvedValue(board(ticket(1, 'Placed', 50), ticket(2, 'Placed', 40), ticket(3, 'Placed', 30), ticket(4, 'Placed', 20)));
+    getOpsSummary.mockResolvedValue(
+      summary({ config: { ...summary().config, boardColumnCap: 2 } }),
+    );
+    getOpsBoard.mockResolvedValue(
+      board(
+        ticket(1, 'Placed', 50),
+        ticket(2, 'Placed', 40),
+        ticket(3, 'Placed', 30),
+        ticket(4, 'Placed', 20),
+      ),
+    );
     await renderPage();
 
     expect(await within(column('Placed')).findByText('+2 more')).toBeInTheDocument();
@@ -174,7 +248,12 @@ describe('CommandCenter', () => {
     await renderPage();
     await screen.findByTestId('incident-3');
 
-    push('incident.reported', { incidentId: 11, allergen: 'SESAME', status: 'PENDING_REVIEW', exposedOrderCount: 4 });
+    push('incident.reported', {
+      incidentId: 11,
+      allergen: 'SESAME',
+      status: 'PENDING_REVIEW',
+      exposedOrderCount: 4,
+    });
     const item = screen.getByTestId('incident-11');
     expect(item).toHaveTextContent('SESAME');
     expect(item.closest('li')).toHaveClass('new');
@@ -224,12 +303,21 @@ describe('CommandCenter', () => {
 
   test('sound stays off until the user enables it', async () => {
     const play = jest.fn();
-    const osc = { connect: () => ({ connect: () => {} }), start: play, stop: () => {}, frequency: {}, type: '' };
+    const osc = {
+      connect: () => ({ connect: () => {} }),
+      start: play,
+      stop: () => {},
+      frequency: {},
+      type: '',
+    };
     window.AudioContext = jest.fn(() => ({
       currentTime: 0,
       destination: {},
       createOscillator: () => osc,
-      createGain: () => ({ gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} }, connect: () => {} }),
+      createGain: () => ({
+        gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+        connect: () => {},
+      }),
       close: () => {},
     }));
     await renderPage();

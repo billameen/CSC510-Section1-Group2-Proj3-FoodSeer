@@ -19,7 +19,7 @@ import FoodSeer.entity.User;
  */
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
-    
+
     /**
      * Find all orders for a specific user.
      *
@@ -27,7 +27,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      * @return list of orders belonging to the user
      */
     List<Order> findByUser(User user);
-    
+
     /**
      * Finds a user's orders in any of the given statuses.
      *
@@ -44,7 +44,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      * @return matching orders
      */
     List<Order> findByStatusIn(Collection<OrderStatus> statuses);
-    
+
     /**
      * Find all orders that contain a specific food.
      *
