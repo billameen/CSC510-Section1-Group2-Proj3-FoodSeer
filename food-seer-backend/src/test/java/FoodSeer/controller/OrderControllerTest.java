@@ -78,7 +78,7 @@ class OrderControllerTest {
     /** Meal plans reference users too, so they go before users (Milestone 7). */
     @Autowired
     private FoodSeer.repositories.MealPlanRepository mealPlanRepository;
-    
+
     /** Repository for driver stats */
     @Autowired
     private DriverStatsRepository driverStatsRepository;

@@ -203,7 +203,7 @@ class CommandCenterLiveTest {
         logIn( customer, CUSTOMER, "preferences" );
         customer.get( BASE_URL + "create-order" );
         final WebElement dish = waitFor( customer ).until( ExpectedConditions.presenceOfElementLocated( By.xpath(
-                "//div[contains(@class,'food-item')][.//h3[normalize-space(.)='" + DISH + "']]//button[contains(@class,'add-button')]" ) ) );
+                "//div[contains(@class,'food-item')][.//h3[normalize-space(.)='" + DISH + "']]//button[contains(@class,'add-button')]")));
         jsClick( customer, dish );
         customer.findElement( By.id( "orderName" ) ).sendKeys( "Command Center order" );
         final WebElement place = waitFor( customer ).until(

@@ -18,7 +18,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 
 import FoodSeer.entity.User;
-import FoodSeer.entity.Order;
 import FoodSeer.repositories.UserRepository;
 import FoodSeer.repositories.OrderRepository;
 import io.github.bonigarcia.wdm.WebDriverManager;

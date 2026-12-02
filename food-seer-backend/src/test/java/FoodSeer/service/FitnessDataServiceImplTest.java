@@ -161,7 +161,8 @@ class FitnessDataServiceImplTest {
      */
     @Test
     void generateFitnessDataIfMissing_existingFile_isNotOverwritten() throws IOException {
-        final String originalJson = "{\"username\":\"dave\",\"date\":\"2020-01-01\",\"caloriesBurned\":999,\"steps\":1,\"activeMinutes\":1}";
+        final String originalJson = "{\"username\":\"dave\",\"date\":\"2020-01-01\","
+                + "\"caloriesBurned\":999,\"steps\":1,\"activeMinutes\":1}";
         Files.writeString(tempDir.resolve("dave.json"), originalJson);
 
         fitnessDataService.generateFitnessDataIfMissing("dave");

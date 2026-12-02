@@ -7,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import FoodSeer.constant.OrderStatus;
 import FoodSeer.constant.UserRole;
-import FoodSeer.entity.DriverStats;
 import FoodSeer.entity.Order;
 import FoodSeer.entity.User;
 import FoodSeer.exception.ResourceNotFoundException;

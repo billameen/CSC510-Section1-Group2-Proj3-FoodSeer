@@ -22,13 +22,13 @@ import java.io.IOException;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-	/** Token provider */
+    /** Token provider */
     private JwtTokenProvider jwtTokenProvider;
 
     /** Service for UserDetails */
     private UserDetailsService userDetailsService;
 
-    /** 
+    /**
      * Constructs the authentication filter
      * @param jwtTokenProvider token provide
      * @param userDetailsService service for UserDetails

@@ -8,7 +8,6 @@ import static org.mockito.Mockito.*;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.ArrayList;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,14 +20,11 @@ import org.mockito.ArgumentCaptor;
 import FoodSeer.TestUtils;
 import FoodSeer.dto.NewOrderRequest;
 import FoodSeer.dto.OrderDto;
-import FoodSeer.dto.DriverStatsDto;
 import FoodSeer.entity.Order;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.User;
-import FoodSeer.entity.DriverStats;
 import FoodSeer.exception.ResourceNotFoundException;
 import FoodSeer.mapper.OrderMapper;
-import FoodSeer.mapper.DriverStatsMapper;
 import FoodSeer.repositories.FoodRepository;
 import FoodSeer.repositories.OrderRepository;
 import FoodSeer.service.impl.OrderServiceImpl;
@@ -257,7 +253,8 @@ class OrderServiceImplTest {
         user.setUsername("u1");
         when(userService.getCurrentUser()).thenReturn(user);
 
-        Order o = new Order(); o.setId(7L);
+        Order o = new Order();
+        o.setId(7L);
         when(orderRepository.findByUser(user)).thenReturn(List.of(o));
         when(orderRepository.findByUserAndStatusIn(user, List.of(OrderStatus.DELIVERED))).thenReturn(List.of(o));
         when(orderRepository.findByUserAndStatusIn(user,
@@ -349,10 +346,12 @@ class OrderServiceImplTest {
 
     @Test
     void getAvailableOrders_and_getActiveOrders_mapResults() {
-        Order p1 = new Order(); p1.setId(300L);
+        Order p1 = new Order();
+        p1.setId(300L);
         when(orderRepository.findByStatus(OrderStatus.PLACED)).thenReturn(List.of(p1));
 
-        Order active = new Order(); active.setId(301L);
+        Order active = new Order();
+        active.setId(301L);
         when(orderRepository.findByDriverUsernameAndStatusIn(
             eq("drv"),
             eq(List.of(OrderStatus.CLAIMED, OrderStatus.PICKED_UP))

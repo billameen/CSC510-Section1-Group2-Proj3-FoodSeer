@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
-import io.jsonwebtoken.security.Keys;
 
 import javax.crypto.SecretKey;
 
@@ -87,7 +86,7 @@ class JwtTokenProviderTest {
 
         assertFalse(jwtTokenProvider.validateToken(token));
     }
-    
+
     @Test
     void testHexBranchIsExecuted() {
         // Even-length valid hex — triggers if-block

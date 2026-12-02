@@ -110,7 +110,8 @@ public class CalorieBudgetServiceImpl implements CalorieBudgetService {
                 : null;
 
         // assemble and return the full budget response
-        return new CalorieBudgetDto(caloriesBurnedToday, fitnessDataTracked, dailyCalorieGoal, goalSet, caloriesConsumedToday, loggedMealsToday, remainingCalories);
+        return new CalorieBudgetDto(caloriesBurnedToday, fitnessDataTracked, dailyCalorieGoal, goalSet,
+                caloriesConsumedToday, loggedMealsToday, remainingCalories);
     }
 
     // implements the "log one meal" half of the interface

@@ -69,7 +69,9 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserDto> getUser(@PathVariable Long id) {
         final var u = userService.findById(id);
-        if (u == null) return ResponseEntity.notFound().build();
+        if (u == null) {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.ok(UserDto.fromEntity(u));
     }
 
@@ -78,7 +80,9 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserDto> updateRole(@PathVariable Long id, @RequestBody UpdateRoleDto req) {
         final var updated = userService.updateUserRole(id, req.role());
-        if (updated == null) return ResponseEntity.notFound().build();
+        if (updated == null) {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.ok(UserDto.fromEntity(updated));
     }
 
@@ -104,7 +108,7 @@ public class UserController {
         if (auth == null || !auth.isAuthenticated()) {
             return ResponseEntity.status(401).build();
         }
-        
+
         final String username = auth.getName();
         final var updatedUser = userService.updateUserPreferences(
             username,
@@ -113,11 +117,11 @@ public class UserController {
             // pass the new calorie-goal field through to the service layer
             preferences.dailyCalorieGoal()
         );
-        
+
         if (updatedUser == null) {
             return ResponseEntity.notFound().build();
         }
-        
+
         return ResponseEntity.ok(UserDto.fromEntity(updatedUser));
     }
 

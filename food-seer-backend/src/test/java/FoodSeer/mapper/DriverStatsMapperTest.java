@@ -86,20 +86,38 @@ class DriverStatsMapperTest {
 
     private static Integer extractInteger(Object obj, String[] names) {
         Object val = extractValue(obj, names);
-        if (val == null) return null;
-        if (val instanceof Number) return ((Number) val).intValue();
-        try { return Integer.parseInt(val.toString()); } catch (Exception e) { return null; }
+        if (val == null) {
+            return null;
+        }
+        if (val instanceof Number) {
+            return ((Number) val).intValue();
+        }
+        try {
+            return Integer.parseInt(val.toString());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static Double extractDouble(Object obj, String[] names) {
         Object val = extractValue(obj, names);
-        if (val == null) return null;
-        if (val instanceof Number) return ((Number) val).doubleValue();
-        try { return Double.parseDouble(val.toString()); } catch (Exception e) { return null; }
+        if (val == null) {
+            return null;
+        }
+        if (val instanceof Number) {
+            return ((Number) val).doubleValue();
+        }
+        try {
+            return Double.parseDouble(val.toString());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static Object extractValue(Object obj, String[] names) {
-        if (obj == null) return null;
+        if (obj == null) {
+            return null;
+        }
         Class<?> c = obj.getClass();
         for (String n : names) {
             // try method
@@ -123,7 +141,9 @@ class DriverStatsMapperTest {
             try {
                 f.setAccessible(true);
                 Object v = f.get(obj);
-                if (v instanceof String || v instanceof Number) return v;
+                if (v instanceof String || v instanceof Number) {
+                    return v;
+                }
             } catch (Exception ignored) {
             }
         }

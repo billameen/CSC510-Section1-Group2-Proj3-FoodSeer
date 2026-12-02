@@ -40,7 +40,7 @@ public class FoodServiceImpl implements FoodService {
     /** Connection to the repository to work with the DAO + database */
     @Autowired
     private InventoryService inventoryService;
-    
+
     /** Connection to the order repository */
     @Autowired
     private OrderRepository orderRepository;
@@ -303,7 +303,7 @@ public class FoodServiceImpl implements FoodService {
     @Override
     @Transactional
     public FoodDto rateFoodInOrder(Long orderId, Long foodId, Double rating) {
-        
+
         // 1. Validate Input
         if (rating == null || rating < 0 || rating > 5) {
              throw new IllegalArgumentException("Rating must be between 0 and 5");
@@ -322,7 +322,7 @@ public class FoodServiceImpl implements FoodService {
         // 4. VALIDATION: Did they actually buy this food in this order?
         boolean foodIsInOrder = order.getFoods().stream()
                 .anyMatch(f -> f.getId().equals(foodId));
-        
+
         if (!foodIsInOrder) {
             throw new IllegalArgumentException("Food item " + foodId + " is not part of Order " + orderId);
         }

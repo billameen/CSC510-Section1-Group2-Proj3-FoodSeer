@@ -57,7 +57,7 @@ public class FoodDto {
 
     /**
      * Constructor with params
-     * * Note: We do not include rating/numberOfRatings here because 
+     * * Note: We do not include rating/numberOfRatings here because
      * new items always start at 0.
      *
      * @param name

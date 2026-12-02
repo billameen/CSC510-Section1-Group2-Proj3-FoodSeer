@@ -15,4 +15,3 @@ public interface ChatService {
      */
     ChatResponseDto sendMessage(ChatRequestDto chatRequest);
 }
-
