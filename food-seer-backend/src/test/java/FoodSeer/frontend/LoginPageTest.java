@@ -3,6 +3,7 @@ package FoodSeer.frontend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import FoodSeer.service.impl.DataInitializer;
 import io.github.bonigarcia.wdm.WebDriverManager;
 import jakarta.transaction.Transactional;
 
+@Tag("e2e")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 @Transactional
 @AutoConfigureMockMvc
@@ -35,7 +37,7 @@ public class LoginPageTest {
     // Wait object to handle time outs
     private WebDriverWait wait;
 
-    @Value("${app.admin-user-password}")
+    @Value("${FOODSEER_ADMIN_PASSWORD:${app.admin-user-password:}}")
     private String adminPassword;
 
     // Puts our admin in our repository

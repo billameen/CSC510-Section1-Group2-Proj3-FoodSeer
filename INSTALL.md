@@ -1,513 +1,487 @@
-# FoodSeer Frontend Recreation - Setup Guide
+# FoodSeer: Setup Guide
 
-This guide will help you set up and run the FoodSeer application.
+There are two ways to run FoodSeer. [Docker](#quick-start-docker) needs only
+Docker installed and starts everything with one command.
+[Manual setup](#manual-setup) runs each piece on your machine, which is
+handier while developing one part.
 
 ## 📑 Table of Contents
 
-- [Prerequisites](#prerequisites)
-- [Dependencies](#dependencies)
-- [Backend Setup](#backend-setup)
-  - [1. Configure MySQL Database](#1-configure-mysql-database)
-  - [2. Create and update applicationproperties file](#2-create-and-update-applicationproperties-file)
-  - [3. How to Set Up Ollama](#3-how-to-set-up-ollama)
-  - [4. Build and Run Backend](#4-build-and-run-backend)
-  - [5. Verify Backend](#5-verify-backend)
-- [Frontend Setup](#frontend-setup)
-- [Notes](#notes)
-- [Using the Application](#using-the-application)
-- [API Endpoints](#api-endpoints)
+- [Quick start (Docker)](#quick-start-docker)
+- [Manual setup](#manual-setup)
+  - [Prerequisites](#prerequisites)
+  - [1. Create your .env file](#1-create-your-env-file)
+  - [2. Start MySQL](#2-start-mysql)
+  - [3. Set up Ollama](#3-set-up-ollama)
+  - [4. Run the backend](#4-run-the-backend)
+  - [5. Run the frontend](#5-run-the-frontend)
+- [Configuration](#configuration)
+- [Database migrations](#database-migrations)
+- [Demo data (Command Center)](#demo-data-command-center)
+- [Using the application](#using-the-application)
+- [API endpoints](#api-endpoints)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
-  - [Common Issues](#common-issues)
-  - [Chatbot-Specific Issues](#chatbot-specific-issues)
-- [Getting Help](#getting-help)
-- [Quick Start Summary](#quick-start-summary)
+- [Getting help](#getting-help)
 
+## Quick start (Docker)
 
-## Prerequisites
+You need [Docker](https://docs.docker.com/get-docker/) with Compose v2 (Docker
+Desktop includes both). Ports 3000 and 8080 must be free.
 
-- [Java JDK](https://www.oracle.com/java/technologies/downloads/) (version 11 or higher, Java 21 recommended)
-- [Maven](https://maven.apache.org/download.cgi) (version 3.6 or higher)
-- [Node.js](https://nodejs.org/) (version 16.x or higher)
-- [npm](https://www.npmjs.com/) (version 8.x or higher)
-- [MySQL](https://dev.mysql.com/downloads/workbench/) (version 8.0 or higher)
+```bash
+git clone https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer.git
+cd CSC510-Section1-Group2-Proj3-FoodSeer
+cp .env.example .env
+```
+
+Open `.env` and set the two required values:
+
+- `APP_JWT_SECRET`: paste the output of `openssl rand -hex 32`
+- `FOODSEER_ADMIN_PASSWORD`: any password for the `admin` account
+
+Then start everything:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000 and log in as `admin` with your
+`FOODSEER_ADMIN_PASSWORD`, or register a customer. The menu is seeded on
+first start.
+
+**How long it takes.** Measured on November 29, 2026, on a MacBook with 10
+CPU cores and 8 GB for Docker, with nothing cached (no images, no build cache,
+no volumes):
+
+| Milestone | Time after `docker compose up --build` |
+| :- | -: |
+| App loads at http://localhost:3000 | 2 min 39 s |
+| Admin can log in, menu seeded | 2 min 50 s |
+| Chatbot answers (after the ~1 GB model download) | 3 min 24 s |
+| Later starts (`docker compose up`, everything cached) | 12 s |
+
+Most of the first run is downloading images and dependencies, so it depends
+on your connection. The first chat answer is slower than later ones because
+the model is loaded on first use, and in Docker it runs on the CPU.
+
+**What runs:**
+
+| Service | What it is | Reachable at |
+| :- | :- | :- |
+| `frontend` | The React app, built and served by nginx | http://localhost:3000 |
+| `backend` | The Spring Boot API | http://localhost:8080 |
+| `mysql` | MySQL 8.4; waits until healthy before the backend starts | Inside Docker only |
+| `ollama` | The model server for the AI assistant | Inside Docker only |
+| `ollama-pull` | One-shot job that downloads `FOODSEER_OLLAMA_MODEL`, then exits | |
+
+MySQL and Ollama are not published to your machine, so they don't clash with
+a MySQL or Ollama you already run. The backend doesn't wait for the model:
+until the download finishes, the chat page says the assistant is unavailable
+and everything else works.
+
+**Everyday commands:**
+
+```bash
+docker compose up --build      # rebuild after changing code, then start
+docker compose up -d           # start in the background
+docker compose logs -f backend # follow one service's logs
+docker compose down            # stop; data is kept in named volumes
+docker compose down -v         # stop and delete the data (database, model, fitness files)
+```
+
+## Manual setup
+
+### Prerequisites
+
+- [Java JDK 21](https://adoptium.net/) and [Maven](https://maven.apache.org/download.cgi) 3.9 or newer
+- [Node.js](https://nodejs.org/) 20 or newer (includes npm)
+- [MySQL](https://dev.mysql.com/downloads/mysql/) 8.0 or newer
+- [Ollama](https://ollama.com/download), for the AI assistant
 - Git
-- A modern web browser (Chrome, Firefox, Safari, or Edge)
-- A chromium based web browser (Google Chrome)
+- Google Chrome, only for the Selenium tests
 
-## Dependencies 
+Every library, its version, and its license are listed in
+[THIRD_PARTY_LIBRARIES.md](THIRD_PARTY_LIBRARIES.md).
 
-Every library, its version, and its license are listed in [THIRD_PARTY_LIBRARIES.md](THIRD_PARTY_LIBRARIES.md).
+### 1. Create your .env file
 
-| Language | Tool         | Command                  |
-| -------- | ------------ | ------------------------ |
-| Java     | Maven        | `mvn clean install`      |
-| Node     | npm          | `npm install`            |
-| Tests    | Maven + Jest | `mvn test` / `npm test`  |
-| Coverage | JaCoCo       | `mvn test jacoco:report` |
-
-## Frontend Setup
-
-### 1. Install Dependencies
+All local settings and secrets live in one file, `.env` at the repo root. It
+is gitignored, so it never gets committed. From the repo root:
 
 ```bash
-cd food-seer-frontend
-npm install
+cp .env.example .env
 ```
 
-### 2. Run Frontend
+Then open `.env` and fill in:
+
+- `APP_JWT_SECRET`: signs login tokens. Generate one with `openssl rand -hex 32`.
+  The backend refuses to start without it.
+- `FOODSEER_ADMIN_PASSWORD`: the password for the `admin` account, which is
+  created on first start. It is only used when no `admin` account exists yet,
+  and it is never printed in the logs. If an admin already exists, its
+  password is left alone.
+- `SPRING_DATASOURCE_PASSWORD`: your MySQL password, if it has one.
+
+Everything else has a working default; see [Configuration](#configuration).
+
+### 2. Start MySQL
+
+Make sure MySQL is running on `localhost:3306`. The backend creates the
+`foodseer` database on first start, and Flyway creates its tables (see
+[Database migrations](#database-migrations)).
 
 ```bash
-npm start
+brew services start mysql      # macOS (Homebrew)
+sudo systemctl start mysql     # Linux
+# Windows: start the MySQL service from the Services panel
 ```
 
-The frontend will start on `http://localhost:3000`
+### 3. Set up Ollama
 
-## Notes
+1. Install Ollama from https://ollama.com/download (on Linux:
+   `curl -fsSL https://ollama.com/install.sh | sh`).
+2. Download the model the backend uses by default (about 1 GB):
 
-- The frontend uses JWT tokens stored in localStorage for authentication
-- Tokens expire after 7 days
-- All API calls include the Bearer token in the Authorization header
-- Protected routes redirect to login if not authenticated
+   ```bash
+   ollama pull qwen2.5:1.5b
+   ```
 
-## Backend Setup
+3. Check that it's running and has the model:
 
-### 1. Configure MySQL Database
+   ```bash
+   ollama list        # should list qwen2.5:1.5b
+   ollama serve       # only if it isn't running already
+   ```
 
-Make sure MySQL is running on your machine. The application will automatically create the database if it doesn't exist.
+Ollama listens on `http://localhost:11434`. To use a different model or
+server, set `FOODSEER_OLLAMA_MODEL` or `FOODSEER_OLLAMA_URL` in `.env`.
 
-Default configuration:
-- Database: `users`
-- Host: `localhost:3306`
-- Username: `root`
-- Password: `` (empty)
+If Ollama is down, too slow, or missing the model, `POST /api/chat` answers
+503 and the chat page says the assistant is unavailable. The rest of the app
+keeps working.
 
-If your MySQL setup is different, update `food-seer-backend/src/main/resources/application.properties`
-
-### 2. Create and update application.properties file
-
-At the following path you will find a template file: food-seer-backend/src/main/resources/application.properties.template
-
-Use this template and make a copy in the same folder called application.properties
-
-Inside of this newly created application.properties file change the following
-- spring.datasource.password: To whatever you have your MySQL password set to
-- app.jwt-secret: Using https://emn178.github.io/online-tools/sha256.html make a jwt secret
-- app.admin-user-password: To whatever you want the default admin password to be.
-
-### 3. How to Set Up Ollama
-
-#### Step 1: Download Ollama
-
-##### For Windows:
-1. Go to https://ollama.com/download
-2. Click "Download for Windows"
-3. Run the installer (`OllamaSetup.exe`)
-4. Follow the installation wizard
-
-##### For Mac:
-1. Go to https://ollama.com/download
-2. Click "Download for macOS"
-3. Open the `.dmg` file and drag Ollama to Applications
-
-##### For Linux:
-```bash
-curl -fsSL https://ollama.com/install.sh | sh
-```
-
-#### Step 2: Pull the gemma3:1b Model
-
-After installation, open a terminal and run:
-
-```bash
-ollama pull gemma3:1b
-```
-
-This will download the model (~1GB). Wait for it to complete.
-
-#### Step 3: Start Ollama Server
-
-Ollama should start automatically after installation. To verify it's running:
-
-```bash
-ollama list
-```
-
-You should see `gemma3:1b` in the list.
-
-If Ollama isn't running, start it:
-```bash
-ollama serve
-```
-
-The server will run on `http://localhost:11434` by default.
-
-
-### 4. Build and Run Backend
+### 4. Run the backend
 
 ```bash
 cd food-seer-backend
-mvn clean install
 mvn spring-boot:run
 ```
 
-The backend will start on `http://localhost:8080`
+The backend starts on http://localhost:8080. It reads `.env` from the repo
+root. To check it, log in through the API:
 
-### 5. Verify Backend
-
-The application automatically creates an admin user with credentials:
-- Username: `admin`
-- Password: `what you have app.admin-user-password set to in the application.properties file`
-
-You can test the login endpoint:
 ```bash
 curl -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}'
+  -d '{"username":"admin","password":"your-FOODSEER_ADMIN_PASSWORD"}'
 ```
 
-## Using the Application
+Staff and admin accounts can't be created from the public sign-up form. Log in
+as `admin` and create them on the User Management page (or `POST /api/users`).
 
-### Application Flow:
+### 5. Run the frontend
 
-1. **Login Page** (`/`)
-   - Use demo credentials: `admin` / `admin123`
-   - Or register a new account
-   - Clean, modern login interface
+In a new terminal, from the repo root:
 
-2. **Preferences Page** (`/preferences`)
-   - After login, set your preferences
-   - **Step 1**: Select budget (Under $10, Under $20, Under $30, or custom)
-   - **Step 2**: Select dietary restrictions (Vegan, Vegetarian, Lactose intolerant, or custom)
-   - Click "Next" between steps
-   - Preferences saved to backend on completion
+```bash
+cd food-seer-frontend
+npm ci
+npm start
+```
 
-3. **Recommendations Page** (`/recommendations`)
-   - View personalized recommendations
-   - See saved budget and dietary restrictions
-   - Update preferences anytime
-   - Logout when done
+The app opens on http://localhost:3000. `npm ci` installs exactly the
+versions in `package-lock.json`; use `npm install <package>` only when you
+mean to add or change a dependency, and commit the updated lockfile.
 
-4. **AI Assistant** (`/chatbot`) - **Customer Only**
-   - Click "🤖 AI Assistant" in navigation
-   - Answer 3 questions:
-     - **Q1:** How are you feeling today? (e.g., "tired")
-     - **Q2:** How hungry are you? (e.g., "very hungry")
-     - **Q3:** What food are you in the mood for? (e.g., "comfort food")
-   - AI analyzes responses with your preferences
-   - Get ONE personalized food recommendation
-   - Click "Order This Now!" to create order immediately
-   - Click "Get Another Suggestion" to restart
+## Configuration
 
----
+Set these in `.env` or as environment variables (an environment variable wins
+over `.env`). The defaults are in
+`food-seer-backend/src/main/resources/application.properties`, which is
+tracked in git; don't put secrets in it. In Docker, `docker-compose.yml` sets
+the database, Ollama and fitness-file settings for you.
 
-## API Endpoints
+| Variable | Default | What it does |
+| :- | :- | :- |
+| `APP_JWT_SECRET` | none (required) | Signs login tokens; at least 32 characters |
+| `FOODSEER_ADMIN_PASSWORD` | none | Creates the `admin` account on first start |
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/foodseer?createDatabaseIfNotExist=true` | Which MySQL database to use |
+| `SPRING_DATASOURCE_USERNAME` | `root` | MySQL user |
+| `SPRING_DATASOURCE_PASSWORD` | empty | MySQL password |
+| `FOODSEER_OLLAMA_URL` | `http://localhost:11434` | Where Ollama listens |
+| `FOODSEER_OLLAMA_MODEL` | `qwen2.5:1.5b` | Which model to use (and, in Docker, to download) |
+| `FOODSEER_OLLAMA_TIMEOUTMS` | `60000` | Longest wait for a chat answer, in milliseconds |
+| `APP_FITNESS_DATA_DIR` | `~/.foodseer/fitness-data` | Where per-user fitness files are kept |
+| `REACT_APP_API_URL` | `http://localhost:8080` | Backend URL the frontend calls (see below) |
 
-### Authentication
-- `POST /auth/login` - Login with username and password
-- `POST /auth/register` - Register a new user
+`REACT_APP_API_URL` is baked into the frontend when it is built. The React
+dev server does not read the root `.env`: pass it on the command line
+(`REACT_APP_API_URL=http://host:8080 npm start`) or put it in
+`food-seer-frontend/.env.local`. Docker Compose reads it from `.env` when it
+builds the frontend image.
 
-### User Management
-- `GET /api/users/me` - Get current user info (requires authentication)
-- `PUT /api/users/me/preferences` - Update user preferences (requires authentication)
+**Upgrading from the old template setup:** if you made your own
+`application.properties` from `application.properties.template`, move your
+MySQL password and JWT secret into `.env`. Git replaces your local copy with
+the tracked one when you pull. The old default database was named `users`;
+to keep using it, set
+`SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/users?createDatabaseIfNotExist=true`.
+You can delete any `src/test/resources/application.properties` you copied for
+tests: they now use `src/test/resources/application-default.properties`.
 
-### Chat/AI
-- `POST /api/chat` - Send message to AI chatbot (requires authentication)
+## Database migrations
 
-### Request/Response Examples
+The schema is managed by [Flyway](https://flywaydb.org). The migrations are in
+`food-seer-backend/src/main/resources/db/migration`, and the backend applies
+any new ones when it starts:
 
-**Login Request:**
+| Version | What it does |
+| :- | :- |
+| `V1__baseline.sql` | The whole schema as of Milestone 5, generated by Hibernate from the entities |
+| `V2__drop_roles_table.sql` | Drops the unused `roles` table |
+| `V3__order_events_type_time_index.sql` | Milestone 8: an index on `order_events (type, occurred_at)` for the Command Center stats |
+| `V4__order_events_covering_indexes.sql` | Milestone 8: widens both `order_events` indexes so the stats queries read only the index (see [docs/command-center.md](docs/command-center.md#performance)) |
+
+Hibernate runs with `ddl-auto=validate`: it never changes tables, and the
+backend refuses to start if the tables don't match the entities.
+
+- **New database:** Flyway runs every migration in order.
+- **Database from before Flyway** (built by the old `ddl-auto=update`):
+  Flyway marks it as being at V1 without running V1, then runs V2 and later
+  versions. Your data is kept.
+- **Changing the schema:** change the entity, then add the next file, for
+  example `V3__add_order_notes.sql`, with the SQL for that change. Never edit a
+  migration that has been merged: Flyway checksums every applied file and
+  refuses to start if one changed. `mvn test` runs every migration on a fresh
+  database in CI, so a mismatch fails the build.
+
+## Demo data (Command Center)
+
+Two Spring profiles fill the database for the Kitchen Command Center
+(Milestone 8). Neither is on by default.
+
+- **`demo`**, for showing the app: the last 7 days of orders (150–300 a day,
+  with lunch and dinner peaks), a few open orders on the board, and a few foods
+  near the low-stock threshold. Accounts `demo_staff`, `demo_customer1`–`6` and
+  `demo_driver1`–`4`, password `password123`.
+
+  ```bash
+  SPRING_PROFILES_ACTIVE=demo docker compose up                     # Docker
+  cd food-seer-backend && SPRING_PROFILES_ACTIVE=demo mvn spring-boot:run   # manual
+  ```
+
+  Then sign in as `demo_staff` and open 🍳 Command Center.
+  `python3 scripts/order_burst.py` places a burst of live orders.
+- **`perf`**, for the timing check only: 10,000 orders. Load it into its own
+  database, never the demo one. See
+  [docs/command-center.md](docs/command-center.md#seed-data-demo-and-perf).
+
+Both skip themselves if their data is already there, and neither reserves
+stock or sends live events.
+
+## Using the application
+
+1. **Login** (`/`): log in as `admin` with your `FOODSEER_ADMIN_PASSWORD`, or
+   register a customer or driver account.
+2. **Preferences** (`/preferences`), for customers:
+   - **Step 1:** pick a budget: Budget ($0–$10), Moderate ($0–$20),
+     Premium ($0–$35) or No Limit.
+   - **Step 2:** tick your allergies and dietary restrictions from the list
+     (for example PEANUTS, MILK, GLUTEN). Dishes that contain them are left
+     out of your recommendations and the AI assistant's suggestions.
+3. **Recommendations** (`/recommendations`): dishes that fit your budget and
+   restrictions. You can change your preferences at any time.
+4. **AI Assistant** (`/chatbot`), for customers: describe what you want in
+   your own words ("something warm and savory for lunch"). Follow-up questions
+   keep the context. Each suggested dish appears as a card with **Order This
+   Now** and **New Suggestion**. Only real, in-stock dishes without your
+   allergens are suggested; see [docs/chatbot-safety.md](docs/chatbot-safety.md).
+5. **My Orders** (`/orders`): follow each order as the driver claims, picks up
+   and delivers it, without reloading. Once an order is delivered, rate each
+   dish once (0.5 to 5 stars).
+
+Staff and admins manage the menu, inventory and orders; drivers claim and
+deliver orders on the Driver Dashboard. The pages are listed in
+[food-seer-frontend/README.md](food-seer-frontend/README.md).
+
+## API endpoints
+
+A few common ones; [docs/authorization-matrix.md](docs/authorization-matrix.md)
+lists every endpoint and which roles may call it.
+
+| Endpoint | What it does |
+| :- | :- |
+| `POST /auth/login` | Log in; returns a JWT |
+| `POST /auth/register` | Create a customer or driver account |
+| `GET /api/users/me` | The signed-in user |
+| `PUT /api/users/me/preferences` | Save budget and dietary restrictions |
+| `GET /api/foods/safe` | The menu with the signed-in customer's allergies, budget and stock applied ([docs/safe-menu.md](docs/safe-menu.md)) |
+| `POST /api/chat` | Ask the AI assistant |
+
+**Login request and response:**
+
+```json
+{ "username": "admin", "password": "your-FOODSEER_ADMIN_PASSWORD" }
+```
+
+```json
+{ "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...", "tokenType": "Bearer" }
+```
+
+**Update preferences** (`costPreference` is `budget`, `moderate`, `premium`
+or `no-limit`):
+
+```json
+{ "costPreference": "moderate", "dietaryRestrictions": "PEANUTS, MILK" }
+```
+
+**Chat request** (`history` is optional: earlier turns, oldest first; only the
+last few are used):
+
 ```json
 {
-  "username": "admin",
-  "password": "admin123"
+  "message": "anything cheaper?",
+  "history": [
+    { "role": "user", "content": "I'm tired and want comfort food" },
+    { "role": "assistant", "content": "The chicken noodle soup would be cozy." }
+  ]
 }
 ```
 
-**Login Response:**
+**Chat response** (`foods` are already checked against the menu, stock and
+the customer's saved allergies; `notice` is set only when a suggestion was
+left out):
+
 ```json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "tokenType": "Bearer"
+  "message": "The vegetable soup is cheaper and just as warm.",
+  "foods": [
+    { "id": 15, "foodName": "VEGETABLE SOUP", "price": 6, "calories": 180, "allergies": ["SOY"] }
+  ],
+  "notice": null
 }
 ```
 
-**Update Preferences Request:**
-```json
-{
-  "costPreference": "under-20",
-  "dietaryRestrictions": "vegan, lactose-intolerant"
-}
-```
-
-**Chat Request:**
-```json
-{
-  "message": "I'm feeling tired and want comfort food"
-}
-```
-
-**Chat Response:**
-```json
-{
-  "message": "Based on your preferences, I recommend..."
-}
-```
-
----
+If the model is down, too slow, or not installed, the response is `503` with
+`{"message": "..."}` instead.
 
 ## Testing
 
-### Backend Tests
+| What | Command | Needs |
+| :- | :- | :- |
+| Backend unit and integration tests | `cd food-seer-backend && mvn test` | MySQL on `localhost:3306` |
+| Browser (Selenium) tests | `cd food-seer-backend && mvn test -Pe2e` | MySQL, Chrome, and the frontend on :3000 |
+| Frontend tests with coverage | `cd food-seer-frontend && npm test -- --coverage --watchAll=false` | Nothing |
+| M0 trace-back eval | `cd food-seer-backend && mvn test -Dtest=M0TraceEval` | Nothing |
+| Chat safety eval | `cd food-seer-backend && mvn test -Dtest=ChatSafetyEval` | Nothing |
 
-Using Maven:
-```bash
-cd food-seer-backend
-mvn test
-
-# Run specific test class
-mvn test -Dtest=YourTestClass
-
-# Run with coverage
-mvn test jacoco:report
-```
-
-### Frontend Tests
-
-```bash
-cd food-seer-frontend
-npm test
-```
-
-### Testing the Chatbot Integration
-
-1. Start Ollama, backend, and frontend
-2. Login as a **customer** (not admin/staff)
-3. Navigate to "🤖 AI Assistant"
-4. Complete the 3-question conversation
-5. Verify recommendation is received
-6. Test "Order This Now!" functionality
-7. Test "Get Another Suggestion"
-
-### Code Coverage
-
-**Backend (Maven with JaCoCo):**
-```bash
-cd food-seer-backend
-mvn clean test jacoco:report
-# View report at: target/site/jacoco/index.html
-```
-
----
+- **`mvn test`** uses its own database, `food_seer_test`, and a test-only JWT
+  secret, both from `src/test/resources/application-default.properties`, so it
+  needs no `.env` and never touches the app's database. It skips the Selenium
+  tests, which are tagged `e2e`. The JaCoCo report is written to
+  `target/site/jacoco/index.html`.
+- **`mvn test -Pe2e`** runs only the Selenium tests. Each test starts the
+  backend itself on :8080, so stop any backend you have running, and start the
+  frontend first (`npm start`, or `npm run build` and serve `build/`).
+- **CI** (`.github/workflows/run-tests.yml`) runs three jobs on every push and
+  pull request: backend tests on a fresh MySQL 8.4 (so every migration and the
+  schema validation run each time), Jest with coverage plus a production
+  build in which any ESLint warning fails, and the Selenium tests against the
+  built frontend once both pass. Coverage from both goes to Codecov.
 
 ## Troubleshooting
 
-### Common Issues
+#### Port already in use
 
-#### Port Already in Use
-
-**Problem:** Port 8080 (backend) or 3000 (frontend) already in use
+Port 8080 (backend) or 3000 (frontend) is taken, often by an earlier run:
 
 ```bash
-# Find and kill process using port
-# On macOS/Linux:
-lsof -i :8080
-lsof -i :3000
-# Kill process:
-lsof -ti:8080 | xargs kill -9
-
-# On Windows:
-netstat -ano | findstr :8080
-# Kill using task manager or:
-taskkill /PID <PID> /F
+lsof -i :8080                    # macOS / Linux: see what holds it
+lsof -ti :8080 | xargs kill      # and stop it
+netstat -ano | findstr :8080     # Windows; then taskkill /PID <PID> /F
 ```
 
-#### Java Version Issues
+In Docker, `docker compose down` frees both.
 
-**Problem:** Wrong Java version
+#### The backend won't start
+
+Read the first error in its output:
+
+- **"APP_JWT_SECRET is not set"** or **"too short"**: set it in `.env` (see
+  [step 1](#1-create-your-env-file)).
+- **"Schema-validation: missing table"** or **"missing column"**: the
+  database doesn't match the entities. Usually an entity changed without a
+  migration; add one (see [Database migrations](#database-migrations)).
+- **"Validate failed: Migrations have failed validation"**: a merged migration
+  file was edited. Put it back and add a new migration instead.
+- **Communications link failure / Access denied**: MySQL isn't running, or the
+  `SPRING_DATASOURCE_*` settings in `.env` are wrong.
+
+#### Wrong Java version
+
 ```bash
-# Check current Java version
-java -version
-
-# Set JAVA_HOME environment variable
-# On macOS/Linux:
-export JAVA_HOME=/path/to/java11
-# On Windows:
-set JAVA_HOME=C:\Program Files\Java\jdk-11
-
-# Verify
-echo $JAVA_HOME  # macOS/Linux
-echo %JAVA_HOME%  # Windows
+java -version     # needs 21
+mvn -version      # shows the JDK Maven actually uses
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS, if Maven picks another JDK
 ```
 
-#### MySQL Connection Issues
+#### Maven dependencies won't download
 
-**Problem:** Cannot connect to database
-
-Solutions:
-- Verify MySQL service is running:
-  ```bash
-  # On macOS:
-  brew services start mysql
-  # On Linux:
-  sudo systemctl start mysql
-  # On Windows: Start MySQL service from Services panel
-  ```
-- Check database credentials in `application.properties`
-- Ensure database exists and user has proper permissions
-- Verify MySQL is listening on port 3306
-
-#### Maven Build Failures
-
-**Problem:** Maven dependencies not downloading
 ```bash
-# Clear Maven cache and rebuild
-mvn clean install -U
-
-# Force update snapshots
-mvn clean install -U -DskipTests
-
-# Clear local repository cache
-rm -rf ~/.m2/repository
-mvn clean install
+mvn -U clean test-compile    # force Maven to re-check its repositories
 ```
 
-#### Docker Issues
-
-**Problem:** Docker build fails
-```bash
-# Clear Docker cache and rebuild
-docker-compose down -v
-docker-compose build --no-cache
-docker-compose up
-```
-
-**Problem:** Permission denied errors
-```bash
-# On Linux, add user to docker group
-sudo usermod -aG docker $USER
-# Log out and back in for changes to take effect
-```
-
-#### Spring Boot Application Won't Start
-
-**Problem:** Application fails to start
-```bash
-# Check logs for specific errors
-mvn spring-boot:run
-
-# Run with debug enabled
-mvn spring-boot:run -Dspring-boot.run.arguments=--debug
-
-# Verify all required dependencies
-mvn dependency:tree
-```
-
-#### Frontend Module Not Found Errors
+#### Frontend install problems
 
 ```bash
-# Clear node_modules and reinstall
-rm -rf node_modules package-lock.json
-npm install
-
-# Clear npm cache
-npm cache clean --force
-npm install
-```
-
-#### CORS Errors
-
-**Problem:** Frontend can't connect to backend
-
-Solutions:
-- Verify backend is running on port 8080
-- Check `@CrossOrigin` annotation in controllers
-- Verify `REACT_APP_API_URL` in frontend `.env`
-- Check browser console for specific CORS error
-
-#### Login Fails
-
-**Problem:** Cannot login with admin credentials
-
-Solutions:
-- Verify backend is running
-- Check that admin user was created (check logs)
-- Verify API_BASE_URL in `src/services/api.js`
-- Check browser console and network tab
-- Test login endpoint directly:
-  ```bash
-  curl -X POST http://localhost:8080/auth/login \
-    -H "Content-Type: application/json" \
-    -d '{"username":"admin","password":"admin123"}'
-  ```
-
-### Chatbot-Specific Issues
-
-#### "Failed to send message to AI"
-- **Cause:** Ollama is not running
-- **Fix:** Run `ollama serve` in a terminal
-
-#### "No response from AI"
-- **Cause:** Model not downloaded
-- **Fix:** Run `ollama pull gemma3:1b`
-
-#### "Error communicating with Ollama"
-- **Cause:** Ollama running on different port
-- **Fix:** Check Ollama is on port 11434 (default)
-- **Verify:** `curl http://localhost:11434`
-
-#### Backend 500 Error for Chat
-- **Cause:** Backend can't reach Ollama
-- **Fix:** Ensure Ollama is running
-- **Test:** `curl http://localhost:11434`
-
-#### AI Assistant Link Not Visible
-- **Cause:** Not logged in as customer
-- **Fix:** Ensure you're logged in with customer role, not admin/staff
-
----
-
-## Getting Help
-
-For questions or issues:
-1. Check the [GitHub Issues](https://github.com/NovaCorz/CSC510/issues)
-2. Check the demo video linked in the README
-3. Review contribution guidelines before submitting PRs
-
----
-
-## Quick Start Summary
-
-```bash
-# 1. Clone repo
-git clone https://github.com/NovaCorz/CSC510.git
-cd CSC510
-
-# 2. Setup MySQL database
-
-# 3. Install and start Ollama
-ollama pull gemma3:1b
-ollama serve
-
-# 4. Start backend
-cd food-seer-backend
-mvn spring-boot:run
-
-# 5. Start frontend (in new terminal)
 cd food-seer-frontend
-npm install
-npm start
-
-# 6. Access application
-# http://localhost:3000
-# Login: admin / admin123
+rm -rf node_modules
+npm ci
 ```
 
+Don't delete `package-lock.json`: it pins the versions CI and Docker use.
 
+#### Docker
 
+- **`required variable APP_JWT_SECRET is missing a value`**: create `.env`
+  (`cp .env.example .env`) and set it.
+- **A build fails after a dependency change:** `docker compose build --no-cache`.
+- **Start over with empty data:** `docker compose down -v`.
+- **Permission denied on Linux:** `sudo usermod -aG docker $USER`, then log
+  out and back in.
 
+#### The frontend can't reach the backend (CORS or network errors)
 
+- Check that the backend is running on port 8080.
+- Check that the frontend calls the right backend: `REACT_APP_API_URL`,
+  default `http://localhost:8080`. It is fixed when the frontend is built or
+  `npm start` starts, so restart or rebuild after changing it.
+- Check the browser console and network tab for the exact error.
 
+#### Login fails
 
+- Check that the backend log says it created the `admin` account. It is only
+  created when no admin exists and `FOODSEER_ADMIN_PASSWORD` is set.
+- Try the login with `curl` (see [step 4](#4-run-the-backend)).
 
+#### "The assistant is unavailable right now" (503 from `/api/chat`)
 
+- **Ollama isn't running, or is elsewhere:** run `ollama serve`, or set
+  `FOODSEER_OLLAMA_URL`. `curl http://localhost:11434` should answer
+  "Ollama is running".
+- **The model isn't installed:** `ollama pull qwen2.5:1.5b` (or the model in
+  `FOODSEER_OLLAMA_MODEL`). In Docker, check `docker compose logs ollama-pull`.
+- **It took too long:** the first question after Ollama starts is the slowest,
+  because the model has to load. Ask again, or raise
+  `FOODSEER_OLLAMA_TIMEOUTMS`.
+
+#### The AI Assistant link isn't shown
+
+It is for customers only. Log in with a customer account, not admin or staff.
+
+## Getting help
+
+1. Check the [GitHub Issues](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/issues).
+2. Watch the demo videos linked in the README.
+3. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

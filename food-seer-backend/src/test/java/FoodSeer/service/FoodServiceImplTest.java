@@ -127,10 +127,36 @@ public class FoodServiceImplTest {
         // Perform delete
         foodService.deleteFood(created.getId());
 
-        // Now food should be gone
-        assertThrows(ResourceNotFoundException.class, () ->
-                foodService.getFoodById(created.getId())
-        );
+        // Milestone 3: deleting is a soft delete. The food leaves the menu but
+        // its row stays, so past orders and allergy trace-back still find it.
+        assertTrue(foodService.getAllFoods().stream().noneMatch(f -> f.getId().equals(created.getId())));
+        assertNotNull(foodService.getFoodById(created.getId()));
+    }
+
+    @Test
+    public void testAddFoodAfterAnotherWasDeleted() {
+        // The deleted food stays linked to the inventory; adding the next
+        // food used to re-save it by name and fail with a 404.
+        final FoodDto gone = foodService.createFood(new FoodDto("SOON GONE", 4, 2, Arrays.asList("NONE")));
+        foodService.deleteFood(gone.getId());
+
+        final FoodDto next = foodService.createFood(new FoodDto("NEXT ITEM", 6, 3, Arrays.asList("NONE")));
+
+        assertNotNull(next.getId());
+        assertTrue(foodService.getAllFoods().stream().anyMatch(f -> f.getId().equals(next.getId())));
+    }
+
+    @Test
+    public void testReAddDeletedFoodName() {
+        final FoodDto old = foodService.createFood(new FoodDto("SEASONAL", 4, 2, Arrays.asList("NONE")));
+        foodService.deleteFood(old.getId());
+
+        final FoodDto again = foodService.createFood(new FoodDto("SEASONAL", 9, 5, Arrays.asList("NONE")));
+        foodService.createFood(new FoodDto("OTHER ITEM", 1, 1, Arrays.asList("NONE")));
+
+        assertNotEquals(old.getId(), again.getId());
+        assertEquals(9, foodService.getFoodById(again.getId()).getAmount());
+        assertEquals(1, foodService.getAllFoods().stream().filter(f -> "SEASONAL".equals(f.getFoodName())).count());
     }
 
     @Test
@@ -250,5 +276,51 @@ public class FoodServiceImplTest {
         assertTrue(containsTea);
     }
 
+    // --- Meal-type tags (Milestone 7) --------------------------------
 
+    @Test
+    public void testMealTypesAreStoredTidyAndReadBack() {
+        FoodDto bagel = new FoodDto("BAGEL", 5, 4, Arrays.asList("WHEAT"));
+        bagel.setMealTypes(Arrays.asList("lunch", "Breakfast", "LUNCH"));
+        FoodDto created = foodService.createFood(bagel);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(Arrays.asList("BREAKFAST", "LUNCH"), foodService.getFoodById(created.getId()).getMealTypes());
+    }
+
+    @Test
+    public void testUpdateFoodKeepsMealTypesItWasNotSent() {
+        FoodDto steak = new FoodDto("STEAK", 5, 28, Arrays.asList("MEAT"));
+        steak.setMealTypes(Arrays.asList("DINNER"));
+        foodService.createFood(steak);
+        entityManager.flush();
+        entityManager.clear();
+
+        foodService.updateFood("STEAK", 9, 30, Arrays.asList("MEAT"), 679);
+        entityManager.flush();
+        entityManager.clear();
+
+        FoodDto after = foodService.getDuplicateName("STEAK");
+        assertEquals(9, after.getAmount());
+        assertEquals(Arrays.asList("DINNER"), after.getMealTypes());
+    }
+
+    @Test
+    public void testSetMealTypesReplacesOrClearsThem() {
+        foodService.createFood(new FoodDto("TEA", 5, 2, Arrays.asList()));
+
+        assertEquals(Arrays.asList("BREAKFAST", "DINNER"),
+                foodService.setMealTypes("TEA", Arrays.asList("DINNER", "BREAKFAST")).getMealTypes());
+        assertEquals(Arrays.asList(), foodService.setMealTypes("TEA", Arrays.asList()).getMealTypes());
+    }
+
+    @Test
+    public void testSetMealTypesRejectsUnknownMealsAndUnknownFoods() {
+        foodService.createFood(new FoodDto("TEA", 5, 2, Arrays.asList()));
+
+        assertThrows(IllegalArgumentException.class, () -> foodService.setMealTypes("TEA", Arrays.asList("BRUNCH")));
+        assertThrows(ResourceNotFoundException.class,
+                () -> foodService.setMealTypes("NOT A FOOD", Arrays.asList("LUNCH")));
+    }
 }

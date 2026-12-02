@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   getUnfulfilledOrders,
   getFulfilledOrders,
-  fulfillOrder,
+  cancelOrder,
   getCurrentUser,
   acknowledgeAllergyHandoff,
-  getAllergyHandoffStatus
+  getAllergyHandoffStatus,
 } from '../services/api';
+import { staffCanCancel, statusBadge } from '../data/orderStatus';
+import { useLiveRefresh, LiveStatus } from '../live/LiveUpdates';
+import OrderTimeline from '../components/OrderTimeline';
 
 const OrderManagement = () => {
   const [unfulfilledOrders, setUnfulfilledOrders] = useState([]);
@@ -18,7 +21,7 @@ const OrderManagement = () => {
   const [allergyStatus, setAllergyStatus] = useState({});
   const navigate = useNavigate();
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       const user = await getCurrentUser();
 
@@ -38,84 +41,91 @@ const OrderManagement = () => {
       if (user.role === 'ROLE_STAFF') {
         const statusEntries = await Promise.all(
           unfulfilled
-            .filter(order => order.allergyRestrictions?.trim())
-            .map(async order => {
+            .filter((order) => order.allergyRestrictions?.trim())
+            .map(async (order) => {
               try {
                 const status = await getAllergyHandoffStatus(order.id);
                 return [order.id, status];
               } catch (error) {
-                console.error(
-                  `Failed to load allergy status for order ${order.id}:`,
-                    error
-                );
+                console.error(`Failed to load allergy status for order ${order.id}:`, error);
                 return [order.id, null];
               }
-            })
-          );
+            }),
+        );
 
-          setAllergyStatus(Object.fromEntries(statusEntries));
-        }
+        setAllergyStatus(Object.fromEntries(statusEntries));
+      }
     } catch (error) {
       console.error('Error fetching orders:', error);
       navigate('/');
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+  }, [fetchOrders]);
+
+  // New orders, claims, pickups and cancels show up without a refresh.
+  useLiveRefresh(['order.event'], fetchOrders);
 
   const handleAcknowledgeAllergy = async (orderId) => {
-  setProcessing(prev => ({ ...prev, [orderId]: true }));
-
-  try {
-    await acknowledgeAllergyHandoff(orderId);
-    alert('Allergy warning acknowledged successfully!');
-    await fetchOrders();
-  } catch (error) {
-    console.error('Allergy acknowledgment failed:', error);
-    alert(error.message || 'Failed to acknowledge allergy warning.');
-  } finally {
-    setProcessing(prev => ({ ...prev, [orderId]: false }));
-  }
-};
-
-  const handleFulfillOrder = async (orderId) => {
-    if (!window.confirm('Mark this order as fulfilled?')) return;
-
-    setProcessing(prev => ({ ...prev, [orderId]: true }));
+    setProcessing((prev) => ({ ...prev, [orderId]: true }));
 
     try {
-      await fulfillOrder(orderId);
-      alert('Order fulfilled successfully!');
+      await acknowledgeAllergyHandoff(orderId);
+      alert('Allergy warning acknowledged successfully!');
       await fetchOrders();
     } catch (error) {
-      console.error('Error fulfilling order:', error);
-      alert('Failed to fulfill order. Please try again.');
+      console.error('Allergy acknowledgment failed:', error);
+      alert(error.message || 'Failed to acknowledge allergy warning.');
     } finally {
-      setProcessing(prev => ({ ...prev, [orderId]: false }));
+      setProcessing((prev) => ({ ...prev, [orderId]: false }));
+    }
+  };
+
+  const handleCancelOrder = async (orderId) => {
+    if (!window.confirm('Cancel this order? Its items go back into stock.')) return;
+
+    setProcessing((prev) => ({ ...prev, [orderId]: true }));
+
+    try {
+      await cancelOrder(orderId);
+      await fetchOrders();
+    } catch (error) {
+      console.error('Error cancelling order:', error);
+      alert(error.message || 'Failed to cancel order. Please try again.');
+      await fetchOrders();
+    } finally {
+      setProcessing((prev) => ({ ...prev, [orderId]: false }));
     }
   };
 
   const getTotalPrice = (order) => order.foods.reduce((total, food) => total + food.price, 0);
 
-  if (loading) return <div className="staff-dashboard-container"><div className="loading">Loading orders...</div></div>;
+  if (loading)
+    return (
+      <div className="staff-dashboard-container">
+        <div className="loading">Loading orders...</div>
+      </div>
+    );
 
   const displayOrders = view === 'unfulfilled' ? unfulfilledOrders : fulfilledOrders;
 
   return (
     <div className="staff-dashboard-container">
       <div className="dashboard-header">
-        <h1>📦 Order Management</h1>
+        <h1>
+          📦 Order Management <LiveStatus />
+        </h1>
         <div style={{ display: 'flex', gap: '10px' }}>
-          {/* Navigate to Order Dashboard page */}
-          <button 
-            className="dashboard-button" 
-            onClick={() => navigate('/order-dashboard')}
-          >
-            📊 Order Dashboard
+          <button className="dashboard-button" onClick={() => navigate('/command-center')}>
+            🍳 Command Center
+          </button>
+          {/* The static report is admin-only (see App.js) */}
+          <button className="dashboard-button" onClick={() => navigate('/order-dashboard')}>
+            📊 Order report
           </button>
           <button className="back-button" onClick={() => navigate('/inventory-management')}>
             Back
@@ -125,11 +135,11 @@ const OrderManagement = () => {
 
       <div className="dashboard-stats">
         <div className="stat-card">
-          <h3>Pending Orders</h3>
+          <h3>Active Orders</h3>
           <p className="stat-number">{unfulfilledOrders.length}</p>
         </div>
         <div className="stat-card">
-          <h3>Fulfilled Today</h3>
+          <h3>Delivered</h3>
           <p className="stat-number">{fulfilledOrders.length}</p>
         </div>
         <div className="stat-card">
@@ -143,40 +153,46 @@ const OrderManagement = () => {
           className={`toggle-button ${view === 'unfulfilled' ? 'active' : ''}`}
           onClick={() => setView('unfulfilled')}
         >
-          Pending Orders ({unfulfilledOrders.length})
+          Active Orders ({unfulfilledOrders.length})
         </button>
         <button
           className={`toggle-button ${view === 'fulfilled' ? 'active' : ''}`}
           onClick={() => setView('fulfilled')}
         >
-          Fulfilled Orders ({fulfilledOrders.length})
+          Delivered Orders ({fulfilledOrders.length})
         </button>
       </div>
 
       {displayOrders.length === 0 ? (
         <div className="no-orders">
-          <p>No {view} orders at this time.</p>
+          <p>No {view === 'unfulfilled' ? 'active' : 'delivered'} orders at this time.</p>
         </div>
       ) : (
         <div className="orders-section">
-          {displayOrders.map(order => (
-            <div key={order.id} className={`order-card ${view === 'unfulfilled' ? 'pending' : 'completed'}`}>
+          {displayOrders.map((order) => (
+            <div
+              key={order.id}
+              className={`order-card ${view === 'unfulfilled' ? 'pending' : 'completed'}`}
+            >
               <div className="order-header">
                 <div className="order-title">
                   <h3>{order.name || `Order #${order.id}`}</h3>
                   <span className="order-id">ID: #{order.id}</span>
                 </div>
-                {view === 'unfulfilled' ? (
-                  <button
-                    className="fulfill-button"
-                    onClick={() => handleFulfillOrder(order.id)}
-                    disabled={processing[order.id]}
-                  >
-                    {processing[order.id] ? 'Processing...' : '✓ Fulfill Order'}
-                  </button>
-                ) : (
-                  <span className="fulfilled-badge">✓ Fulfilled</span>
-                )}
+                <div className="order-actions">
+                  <span className={`status-badge ${statusBadge(order).className}`}>
+                    {statusBadge(order).text}
+                  </span>
+                  {staffCanCancel(order) && (
+                    <button
+                      className="cancel-order-button"
+                      onClick={() => handleCancelOrder(order.id)}
+                      disabled={processing[order.id]}
+                    >
+                      {processing[order.id] ? 'Processing...' : '✕ Cancel Order'}
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="order-summary">
@@ -195,8 +211,7 @@ const OrderManagement = () => {
                   <h4>Dietary Restriction Warning</h4>
 
                   <p>
-                    <strong>Customer restrictions:</strong>{' '}
-                    {order.allergyRestrictions}
+                    <strong>Customer restrictions:</strong> {order.allergyRestrictions}
                   </p>
 
                   {allergyStatus[order.id]?.staffAcknowledged ? (
@@ -204,7 +219,7 @@ const OrderManagement = () => {
                       ✓ Restaurant allergy warning acknowledged
                     </p>
                   ) : allergyStatus[order.id] === undefined ? (
-  <p>Checking acknowledgment status...</p>
+                    <p>Checking acknowledgment status...</p>
                   ) : allergyStatus[order.id] === null ? (
                     <p>Unable to verify acknowledgment status. Please refresh.</p>
                   ) : (
@@ -213,13 +228,13 @@ const OrderManagement = () => {
                       onClick={() => handleAcknowledgeAllergy(order.id)}
                       disabled={processing[order.id]}
                     >
-                      {processing[order.id]
-                        ? 'Processing...'
-                        : 'Acknowledge Allergy Warning'}
+                      {processing[order.id] ? 'Processing...' : 'Acknowledge Allergy Warning'}
                     </button>
                   )}
-                  </div>
-                )}
+                </div>
+              )}
+
+              <OrderTimeline orderId={order.id} status={order.status} />
 
               <div className="order-items-detail">
                 <h4>Order Items:</h4>
@@ -236,7 +251,11 @@ const OrderManagement = () => {
                       <tr key={`${food.id}-${index}`}>
                         <td>{food.foodName}</td>
                         <td>${food.price}</td>
-                        <td>{food.allergies && food.allergies.length > 0 ? food.allergies.join(', ') : 'None'}</td>
+                        <td>
+                          {food.allergies && food.allergies.length > 0
+                            ? food.allergies.join(', ')
+                            : 'None'}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

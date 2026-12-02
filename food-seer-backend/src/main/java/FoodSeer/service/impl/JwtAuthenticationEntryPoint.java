@@ -10,15 +10,15 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 
 /**
- * Point of entry for Spring Security that looks to see if the user is 
- * authenticated. 
+ * Point of entry for Spring Security that looks to see if the user is
+ * authenticated.
  */
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
-	
-	/**
-	 * Checks that the user is authenticated.  Sends an error if unauthorized.
-	 */
+
+    /**
+     * Checks that the user is authenticated.  Sends an error if unauthorized.
+     */
     @Override
     public void commence(HttpServletRequest request,
                          HttpServletResponse response,

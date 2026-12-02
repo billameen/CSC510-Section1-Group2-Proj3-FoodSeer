@@ -16,6 +16,10 @@
     <maven.compiler.release>21</maven.compiler.release>
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
+    <!-- Selenium tests are tagged "e2e" and need the frontend running on :3000,
+         so a plain `mvn test` skips them; `mvn test -Pe2e` runs only them. -->
+    <surefire.groups></surefire.groups>
+    <surefire.excludedGroups>e2e</surefire.excludedGroups>
   </properties>
 
   <!-- JUnit BOM -->
@@ -93,13 +97,27 @@
       <groupId>com.mysql</groupId>
       <artifactId>mysql-connector-j</artifactId>
       <version>8.4.0</version>
-    </dependency> 
+    </dependency>
 
-    <!-- Selenium Java Dependency -->
+    <!-- Database migrations (src/main/resources/db/migration). Versions match
+         what Spring Boot 3.1.4 is built against. -->
     <dependency>
-        <groupId>org.seleniumhq.selenium</groupId>
-        <artifactId>selenium-java</artifactId>
-        <version>4.38.0</version>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+      <version>9.16.3</version>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-mysql</artifactId>
+      <version>9.16.3</version>
+    </dependency>
+
+    <!-- Selenium, for the e2e tests only -->
+    <dependency>
+      <groupId>org.seleniumhq.selenium</groupId>
+      <artifactId>selenium-java</artifactId>
+      <version>4.38.0</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.github.bonigarcia</groupId>
@@ -108,19 +126,11 @@
       <scope>test</scope>
     </dependency>
 
-    
-
     <!-- Test Dependencies -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
       <version>3.1.4</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
-      <version>2.2.224</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -165,6 +175,10 @@
         <plugin>
           <artifactId>maven-surefire-plugin</artifactId>
           <version>3.3.0</version>
+          <configuration>
+            <groups>${surefire.groups}</groups>
+            <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+          </configuration>
         </plugin>
         <plugin>
           <artifactId>maven-jar-plugin</artifactId>
@@ -198,10 +212,18 @@
           <targetClasses>
   <param>FoodSeer.service.impl.DriverStatsImpl</param>
   <param>FoodSeer.service.impl.OrderServiceImpl</param>
+  <param>FoodSeer.service.OrderStateMachine</param>
+  <param>FoodSeer.live.OrderEventRecorder</param>
+  <param>FoodSeer.live.OutboxDispatcher</param>
+  <param>FoodSeer.live.StreamTicketService</param>
 </targetClasses>
 <targetTests>
   <param>FoodSeer.service.DriverStatsImplTest</param>
   <param>FoodSeer.service.OrderServiceImplTest</param>
+  <param>FoodSeer.service.OrderStateMachineTest</param>
+  <param>FoodSeer.live.OrderEventRecorderTest</param>
+  <param>FoodSeer.live.OutboxDispatcherTest</param>
+  <param>FoodSeer.live.StreamTicketServiceTest</param>
 </targetTests>
           <threads>1</threads>
           <timestampedReports>false</timestampedReports>
@@ -219,11 +241,84 @@
         </dependencies>
       </plugin>
 
-      <!-- ✅ Required for Spring Boot builds -->
+      <!-- Makes `mvn package` produce a runnable jar (used by the Dockerfile).
+           Without a Spring Boot parent pom, repackage has to be bound here. -->
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <version>3.1.4</version>
+        <configuration>
+          <mainClass>FoodSeer.App</mainClass>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>repackage</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Style checker: mvn checkstyle:check (rules in config/checkstyle.xml).
+           Runs in CI as the "Style" workflow. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <version>3.6.0</version>
+        <configuration>
+          <configLocation>config/checkstyle.xml</configLocation>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+          <consoleOutput>true</consoleOutput>
+          <failOnViolation>true</failOnViolation>
+          <violationSeverity>warning</violationSeverity>
+        </configuration>
+        <dependencies>
+          <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>10.21.4</version>
+          </dependency>
+        </dependencies>
+      </plugin>
+
+      <!-- Formatter: mvn spotless:check to check, mvn spotless:apply to fix.
+           Runs in CI as the "Format" workflow. -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>2.44.4</version>
+        <configuration>
+          <java>
+            <includes>
+              <include>src/main/java/**/*.java</include>
+              <include>src/test/java/**/*.java</include>
+            </includes>
+            <removeUnusedImports/>
+            <indent>
+              <spaces>true</spaces>
+              <spacesPerTab>4</spacesPerTab>
+            </indent>
+            <trimTrailingWhitespace/>
+            <endWithNewline/>
+          </java>
+        </configuration>
+      </plugin>
+
+      <!-- Generated docs: mvn javadoc:javadoc writes target/reports/apidocs.
+           The "Docs" workflow publishes it to GitHub Pages. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.11.2</version>
+        <configuration>
+          <doclint>none</doclint>
+          <quiet>true</quiet>
+          <doctitle>Food Seer API reference</doctitle>
+          <windowtitle>Food Seer API reference</windowtitle>
+          <links>
+            <link>https://docs.oracle.com/en/java/javase/21/docs/api/</link>
+          </links>
+        </configuration>
       </plugin>
 
       <!-- ✅ JaCoCo Coverage -->
@@ -248,5 +343,16 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- Browser tests against the running frontend: mvn test -Pe2e -->
+    <profile>
+      <id>e2e</id>
+      <properties>
+        <surefire.groups>e2e</surefire.groups>
+        <surefire.excludedGroups></surefire.excludedGroups>
+      </properties>
+    </profile>
+  </profiles>
 
 </project>

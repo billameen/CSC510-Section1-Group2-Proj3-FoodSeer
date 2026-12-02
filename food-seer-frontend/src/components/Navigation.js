@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { logout, getCurrentUser, getMyUnreadNotificationCount } from '../services/api';
+import { useLiveRefresh } from '../live/LiveUpdates';
 
 const Navigation = () => {
   const [user, setUser] = useState(null);
@@ -27,23 +28,27 @@ const Navigation = () => {
     navigate('/');
   };
 
-  // Customers: keep the unread food safety notice count fresh on every page change.
-  useEffect(() => {
-    const fetchUnreadNotices = async () => {
-      if (user?.role !== 'ROLE_CUSTOMER') {
-        setUnreadNotices(0);
-        return;
-      }
-      try {
-        const count = await getMyUnreadNotificationCount();
-        setUnreadNotices(count);
-      } catch (error) {
-        console.error('Error fetching safety notices:', error);
-      }
-    };
+  // Customers: keep the unread food safety notice count fresh on every page
+  // change, and the moment a new notice is pushed live (M6), so an allergy
+  // alert shows up on whatever page the customer is on.
+  const fetchUnreadNotices = useCallback(async () => {
+    if (user?.role !== 'ROLE_CUSTOMER') {
+      setUnreadNotices(0);
+      return;
+    }
+    try {
+      const count = await getMyUnreadNotificationCount();
+      setUnreadNotices(count);
+    } catch (error) {
+      console.error('Error fetching safety notices:', error);
+    }
+  }, [user]);
 
+  useEffect(() => {
     fetchUnreadNotices();
-  }, [user, location]);
+  }, [fetchUnreadNotices, location]);
+
+  useLiveRefresh(['safety.notice'], fetchUnreadNotices, 0);
 
   const isAdmin = user?.role === 'ROLE_ADMIN';
   const isStaff = user?.role === 'ROLE_STAFF' || isAdmin;
@@ -65,10 +70,7 @@ const Navigation = () => {
           🍽️ FoodSeer
         </div>
 
-        <button
-          className="nav-toggle"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
+        <button className="nav-toggle" onClick={() => setMenuOpen(!menuOpen)}>
           ☰
         </button>
 
@@ -156,6 +158,16 @@ const Navigation = () => {
                 >
                   🔥 Personal Diet
                 </button>
+
+                <button
+                  className={`nav-link ${location.pathname === '/meal-planner' ? 'active' : ''}`}
+                  onClick={() => {
+                    navigate('/meal-planner');
+                    setMenuOpen(false);
+                  }}
+                >
+                  🗓️ Meal Planner
+                </button>
               </>
             )}
 
@@ -163,6 +175,16 @@ const Navigation = () => {
             {isStaff && (
               <>
                 {isStandardUser && <div className="nav-divider"></div>}
+                <button
+                  className={`nav-link staff ${location.pathname === '/command-center' ? 'active' : ''}`}
+                  onClick={() => {
+                    navigate('/command-center');
+                    setMenuOpen(false);
+                  }}
+                >
+                  🍳 Command Center
+                </button>
+
                 <button
                   className={`nav-link staff ${location.pathname === '/order-management' ? 'active' : ''}`}
                   onClick={() => {
@@ -245,8 +267,8 @@ const Navigation = () => {
       </div>
       {isStandardUser && unreadNotices > 0 && location.pathname !== '/notices' && (
         <div className="trace-banner" onClick={() => navigate('/notices')}>
-          ⚠️ You have {unreadNotices} unread food safety {unreadNotices === 1 ? 'notice' : 'notices'} about your
-          orders. Tap to read.
+          ⚠️ You have {unreadNotices} unread food safety{' '}
+          {unreadNotices === 1 ? 'notice' : 'notices'} about your orders. Tap to read.
         </div>
       )}
     </nav>

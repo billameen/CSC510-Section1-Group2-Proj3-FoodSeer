@@ -4,18 +4,20 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import FoodSeer.constant.UserRole;
 import FoodSeer.entity.User;
-import FoodSeer.entity.Role;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.Allergen;
 import FoodSeer.repositories.UserRepository;
-import FoodSeer.repositories.RoleRepository;
 import FoodSeer.repositories.FoodRepository;
 import FoodSeer.repositories.AllergenRepository;
 
@@ -25,58 +27,50 @@ import FoodSeer.repositories.AllergenRepository;
 @Component
 public class DataInitializer {
 
+
+    private static final Logger logger = LoggerFactory.getLogger(DataInitializer.class);
+
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
     private final FoodRepository foodRepository;
     private final AllergenRepository allergenRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Value("${app.admin-user-password:admin}")
+    /** Read from the FOODSEER_ADMIN_PASSWORD environment variable; never logged. */
+    @Value("${FOODSEER_ADMIN_PASSWORD:}")
     private String adminPassword;
 
     public DataInitializer(UserRepository userRepository,
-                           RoleRepository roleRepository,
                            FoodRepository foodRepository,
                            AllergenRepository allergenRepository,
                            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
         this.foodRepository = foodRepository;
         this.allergenRepository = allergenRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
+    // Before the demo and perf seeds (@Order(10)), which need the menu.
+    // Mostly the seed menu, one dish per line, so it is longer than Checkstyle's limit.
     @EventListener(ApplicationReadyEvent.class)
+    @Order(0)
+    @SuppressWarnings("checkstyle:MethodLength")
     public void onApplicationReady() {
-        // Ensure roles exist
-        if (roleRepository.findByName("ROLE_ADMIN") == null) {
-            roleRepository.save(new Role(null, "ROLE_ADMIN"));
-        }
-        if (roleRepository.findByName("ROLE_CUSTOMER") == null) {
-            roleRepository.save(new Role(null, "ROLE_CUSTOMER"));
-        }
-        if (roleRepository.findByName("ROLE_STAFF") == null) {
-            roleRepository.save(new Role(null, "ROLE_STAFF"));
-        }
-
-        // Ensure admin user exists or update password
-        User admin = userRepository.findByUsername("admin").orElse(null);
-        if (admin == null) {
-            final String hash = passwordEncoder.encode(adminPassword);
-            admin = User.builder()
-                    .username("admin")
-                    .email("admin@localhost")
-                    .password(hash)
-                    .role("ROLE_ADMIN")
-                    .build();
-            userRepository.save(admin);
-            System.out.println("Created default admin user 'admin' with password: " + adminPassword);
-        } else {
-            // Update admin password if it has changed
-            final String hash = passwordEncoder.encode(adminPassword);
-            admin.setPassword(hash);
-            userRepository.save(admin);
-            System.out.println("Updated admin user password to: " + adminPassword);
+        // Create the default admin only if there is none. An existing admin's
+        // password is never touched here; change it from the app instead.
+        if (userRepository.findByUsername("admin").isEmpty()) {
+            if (adminPassword == null || adminPassword.isBlank()) {
+                logger.warn("No admin account exists and FOODSEER_ADMIN_PASSWORD is not set, so none was created. "
+                        + "Set it and restart to create the 'admin' account.");
+            } else {
+                final User admin = User.builder()
+                        .username("admin")
+                        .email("admin@localhost")
+                        .password(passwordEncoder.encode(adminPassword))
+                        .role(UserRole.ADMIN.authority())
+                        .build();
+                userRepository.save(admin);
+                logger.info("Created the default 'admin' account from FOODSEER_ADMIN_PASSWORD.");
+            }
         }
 
         // Seed the shared allergen list with the original fixed vocabulary, once.
@@ -90,15 +84,15 @@ public class DataInitializer {
             for (final String name : initialAllergens) {
                 allergenRepository.save(new Allergen(name));
             }
-            System.out.println("Seeded " + initialAllergens.size() + " initial allergens.");
+            logger.info("Seeded " + initialAllergens.size() + " initial allergens.");
         }
 
         // Initialize sample food data if database is empty
         if (foodRepository.count() == 0) {
-            System.out.println("Database empty - initializing sample food data...");
-            
+            logger.info("Database empty - initializing sample food data...");
+
             List<Food> sampleFoods = new ArrayList<>();
-            
+
             /*
              * Comprehensive Allergen List Reference:
              * - MILK/DAIRY: milk, cheese, butter, cream
@@ -122,7 +116,7 @@ public class DataInitializer {
              * - GELATIN: animal-derived gelatin
              * - CAFFEINE: caffeinated products
              */
-            
+
             // Budget-friendly options (under $10)
             sampleFoods.add(new Food("COFFEE", 50, 3, Arrays.asList("CAFFEINE")));
             sampleFoods.add(new Food("TEA", 40, 2, Arrays.asList("CAFFEINE")));
@@ -132,38 +126,42 @@ public class DataInitializer {
             sampleFoods.add(new Food("ORANGE JUICE", 25, 5, new ArrayList<>()));
             sampleFoods.add(new Food("YOGURT", 35, 4, Arrays.asList("MILK", "DAIRY", "LACTOSE")));
             sampleFoods.add(new Food("GRANOLA BAR", 45, 3, Arrays.asList("TREE-NUTS", "PEANUTS", "GLUTEN", "WHEAT", "SOY")));
-            
+
             // Mid-range options ($10-$20)
-            sampleFoods.add(new Food("TURKEY SANDWICH", 20, 12, Arrays.asList("GLUTEN", "WHEAT", "MEAT", "POULTRY", "DAIRY", "EGGS", "MUSTARD")));
+            sampleFoods.add(new Food("TURKEY SANDWICH", 20, 12,
+                    Arrays.asList("GLUTEN", "WHEAT", "MEAT", "POULTRY", "DAIRY", "EGGS", "MUSTARD")));
             sampleFoods.add(new Food("GARDEN SALAD", 15, 10, new ArrayList<>())); // Vegan-friendly
-            sampleFoods.add(new Food("CAESAR SALAD", 15, 11, Arrays.asList("MILK", "DAIRY", "EGGS", "FISH", "GLUTEN", "WHEAT"))); // Has cheese, anchovies, croutons
+            // Has cheese, anchovies, croutons
+            sampleFoods.add(new Food("CAESAR SALAD", 15, 11, Arrays.asList("MILK", "DAIRY", "EGGS", "FISH", "GLUTEN", "WHEAT")));
             sampleFoods.add(new Food("PASTA", 18, 14, Arrays.asList("GLUTEN", "WHEAT", "EGGS"))); // Most pasta has eggs
             sampleFoods.add(new Food("PIZZA SLICE", 25, 8, Arrays.asList("GLUTEN", "WHEAT", "MILK", "DAIRY", "LACTOSE")));
-            sampleFoods.add(new Food("BURRITO", 22, 11, Arrays.asList("GLUTEN", "WHEAT", "MILK", "DAIRY", "LACTOSE", "MEAT", "BEEF", "SOY")));
+            sampleFoods.add(new Food("BURRITO", 22, 11,
+                    Arrays.asList("GLUTEN", "WHEAT", "MILK", "DAIRY", "LACTOSE", "MEAT", "BEEF", "SOY")));
             sampleFoods.add(new Food("VEGETABLE SOUP", 20, 9, Arrays.asList("SOY"))); // May contain soy broth
             sampleFoods.add(new Food("CHICKEN NOODLE SOUP", 18, 10, Arrays.asList("GLUTEN", "WHEAT", "MEAT", "POULTRY", "EGGS")));
             sampleFoods.add(new Food("SUSHI ROLL", 15, 13, Arrays.asList("FISH", "SOY", "SESAME", "EGGS")));
             sampleFoods.add(new Food("CHICKEN WRAP", 18, 10, Arrays.asList("GLUTEN", "WHEAT", "MEAT", "POULTRY", "MILK", "DAIRY")));
-            
+
             // Premium options (over $20)
             sampleFoods.add(new Food("STEAK", 10, 28, Arrays.asList("MEAT", "BEEF")));
             sampleFoods.add(new Food("SALMON", 12, 24, Arrays.asList("FISH")));
             sampleFoods.add(new Food("LOBSTER", 8, 35, Arrays.asList("SHELLFISH")));
             sampleFoods.add(new Food("SUSHI PLATTER", 10, 32, Arrays.asList("FISH", "SHELLFISH", "SOY", "SESAME", "EGGS")));
             sampleFoods.add(new Food("RIBEYE", 8, 30, Arrays.asList("MEAT", "BEEF")));
-            
+
             // Vegan/Vegetarian options
             sampleFoods.add(new Food("VEGGIE BURGER", 20, 11, Arrays.asList("GLUTEN", "WHEAT", "SOY", "SESAME")));
             sampleFoods.add(new Food("TOFU BOWL", 18, 12, Arrays.asList("SOY", "SESAME")));
             sampleFoods.add(new Food("QUINOA SALAD", 15, 13, new ArrayList<>())); // Fully vegan/allergy-friendly
             sampleFoods.add(new Food("HUMMUS WRAP", 20, 9, Arrays.asList("GLUTEN", "WHEAT", "SESAME")));
-            
+
             // Desserts
             sampleFoods.add(new Food("CHOCOLATE CAKE", 12, 7, Arrays.asList("GLUTEN", "WHEAT", "MILK", "DAIRY", "LACTOSE", "EGGS", "SOY")));
             sampleFoods.add(new Food("ICE CREAM", 25, 6, Arrays.asList("MILK", "DAIRY", "LACTOSE", "EGGS")));
-            sampleFoods.add(new Food("COOKIES", 30, 5, Arrays.asList("GLUTEN", "WHEAT", "MILK", "DAIRY", "EGGS", "SOY", "TREE-NUTS", "PEANUTS")));
+            sampleFoods.add(new Food("COOKIES", 30, 5,
+                    Arrays.asList("GLUTEN", "WHEAT", "MILK", "DAIRY", "EGGS", "SOY", "TREE-NUTS", "PEANUTS")));
             sampleFoods.add(new Food("FRUIT SALAD", 20, 8, new ArrayList<>())); // Fully vegan/allergy-friendly
-            
+
             // Calorie values for the Fitness-Based Calorie Tracking use case - without these,
             // every food is excluded from the calorie-budget recommendation (a food with no
             // recorded calorie value can't be judged, so it's never guessed at as zero).
@@ -201,13 +199,14 @@ public class DataInitializer {
             calorieByName.put("FRUIT SALAD", 130);
             for (final Food food : sampleFoods) {
                 food.setCalories(calorieByName.get(food.getFoodName()));
+                food.setMealTypes(FoodSeer.constant.SeedMealTypes.forDish(food.getFoodName()));
             }
 
             // Save all sample foods
             foodRepository.saveAll(sampleFoods);
-            System.out.println("Successfully created " + sampleFoods.size() + " sample food items with comprehensive allergen information!");
+            logger.info("Successfully created " + sampleFoods.size() + " sample food items with comprehensive allergen information!");
         } else {
-            System.out.println("Food database already contains " + foodRepository.count() + " items - skipping sample data creation.");
+            logger.info("Food database already contains " + foodRepository.count() + " items - skipping sample data creation.");
         }
     }
 }

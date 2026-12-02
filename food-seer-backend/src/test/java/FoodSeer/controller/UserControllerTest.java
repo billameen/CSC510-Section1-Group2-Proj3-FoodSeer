@@ -9,13 +9,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import FoodSeer.config.Roles;
+import FoodSeer.constant.UserRole;
 import FoodSeer.dto.RegisterRequestDto;
 import FoodSeer.dto.UpdateRoleDto;
 import FoodSeer.dto.UserPreferencesDto;
@@ -54,6 +54,9 @@ class UserControllerTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Value("${app.fitness-data-dir}")
+    private String fitnessDataDir;
+
     private User testUser;
     private User adminUser;
 
@@ -70,10 +73,10 @@ class UserControllerTest {
 
     @AfterEach
     void tearDown() {
-        // registering "testuser" above writes a real fitness-data/testuser.json file (file
-        // writes aren't covered by @Transactional's DB rollback) - delete it so repeated test
-        // runs don't leave untracked files behind in the real fitness-data directory
-        new java.io.File("fitness-data", "testuser.json").delete();
+        // registering "testuser" above writes a real testuser.json fitness file (file
+        // writes aren't covered by @Transactional's DB rollback) - delete it so a later
+        // run starts without it
+        new java.io.File(fitnessDataDir, "testuser.json").delete();
     }
 
     @Test
@@ -111,9 +114,9 @@ class UserControllerTest {
     void shouldUpdateUserRole() throws Exception {
         mockMvc.perform(put("/api/users/" + testUser.getId() + "/role")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(Roles.ROLE_ADMIN))))
+                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(UserRole.ADMIN.authority()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value(Roles.ROLE_ADMIN));
+                .andExpect(jsonPath("$.role").value(UserRole.ADMIN.authority()));
     }
 
     @Test
@@ -121,7 +124,7 @@ class UserControllerTest {
     void shouldNotAllowNonAdminToUpdateRole() throws Exception {
         mockMvc.perform(put("/api/users/" + testUser.getId() + "/role")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(Roles.ROLE_ADMIN))))
+                        .content(objectMapper.writeValueAsString(new UpdateRoleDto(UserRole.ADMIN.authority()))))
                 .andExpect(status().isForbidden());
     }
 
@@ -143,22 +146,63 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldUpdateUserPreferences() throws Exception {
-        UserPreferencesDto prefs = new UserPreferencesDto("LOW", "VEGAN", null);
+        UserPreferencesDto prefs = new UserPreferencesDto("budget", "VEGAN", null);
 
         mockMvc.perform(put("/api/users/me/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(prefs)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("testuser"))
-                .andExpect(jsonPath("$.costPreference").value("LOW"))
+                .andExpect(jsonPath("$.costPreference").value("budget"))
                 .andExpect(jsonPath("$.dietaryRestrictions").value("VEGAN"));
+    }
+
+    /** Milestone 1b (#19): only the four budget tiers can be saved. */
+    @Test
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
+    void shouldRejectAnUnknownCostPreference() throws Exception {
+        UserPreferencesDto prefs = new UserPreferencesDto("one-million-dollars", "VEGAN", null);
+
+        mockMvc.perform(put("/api/users/me/preferences")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prefs)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Unknown budget: one-million-dollars. Choose budget, moderate, premium or no-limit."));
+
+        assertNull(userRepository.findByUsername("testuser").orElseThrow().getCostPreference(),
+                "a rejected request must not change what is saved");
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
+    void shouldStoreTheCostPreferenceInOneSpelling() throws Exception {
+        UserPreferencesDto prefs = new UserPreferencesDto("No Limit", "", null);
+
+        mockMvc.perform(put("/api/users/me/preferences")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prefs)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.costPreference").value("no-limit"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
+    void shouldClearTheCostPreferenceWhenBlank() throws Exception {
+        UserPreferencesDto prefs = new UserPreferencesDto("  ", "", null);
+
+        mockMvc.perform(put("/api/users/me/preferences")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prefs)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.costPreference").doesNotExist());
     }
 
     @Test
     void shouldRejectUnauthenticatedUpdatePreferences() throws Exception {
-        UserPreferencesDto prefs = new UserPreferencesDto("LOW", "VEGAN", null);
+        UserPreferencesDto prefs = new UserPreferencesDto("budget", "VEGAN", null);
 
         mockMvc.perform(put("/api/users/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -167,7 +211,7 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldReturnCurrentUser() throws Exception {
         mockMvc.perform(get("/api/users/me")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -182,9 +226,9 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "ghostuser")
+    @WithMockUser(username = "ghostuser", roles = "CUSTOMER")
     void shouldReturn404WhenUpdatingPreferencesForMissingUser() throws Exception {
-        UserPreferencesDto prefs = new UserPreferencesDto("LOW", "VEGAN", null);
+        UserPreferencesDto prefs = new UserPreferencesDto("budget", "VEGAN", null);
 
         mockMvc.perform(put("/api/users/me/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -200,7 +244,7 @@ class UserControllerTest {
      * so it must stay absent rather than fabricating a number.
      */
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldReturnCalorieBudget_hasFitnessDataButNoGoalYet() throws Exception {
         // registration auto-generates testuser's fitness-data file, but never sets a goal
         mockMvc.perform(get("/api/users/me/calorieBudget")
@@ -225,7 +269,7 @@ class UserControllerTest {
      * and the per-meal breakdown.
      */
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldLogMeal_andReflectItInTheBudget() throws Exception {
         mockMvc.perform(post("/api/users/me/mealLog")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -238,7 +282,7 @@ class UserControllerTest {
 
     /** An unrecognized meal type (e.g. "BRUNCH") must be rejected with 400, not silently accepted. */
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldRejectLogMealWithInvalidMealType() throws Exception {
         mockMvc.perform(post("/api/users/me/mealLog")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -248,7 +292,7 @@ class UserControllerTest {
 
     /** A request missing the required calories field must be rejected with 400. */
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldRejectLogMealWithMissingCalories() throws Exception {
         mockMvc.perform(post("/api/users/me/mealLog")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -258,7 +302,7 @@ class UserControllerTest {
 
     /** A negative calorie count must be rejected with 400. */
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "CUSTOMER")
     void shouldRejectLogMealWithNegativeCalories() throws Exception {
         mockMvc.perform(post("/api/users/me/mealLog")
                         .contentType(MediaType.APPLICATION_JSON)

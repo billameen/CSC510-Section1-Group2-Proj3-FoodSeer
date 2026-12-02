@@ -30,6 +30,8 @@ public class FoodMapper {
 
         // carry the calorie value through to the DTO, same as every other field above
         foodDto.setCalories( food.getCalories() );
+        foodDto.setMealTypes( food.getMealTypes() == null ? new java.util.ArrayList<>()
+                : new java.util.ArrayList<>( food.getMealTypes() ) );
 
         return foodDto;
     }
@@ -50,10 +52,12 @@ public class FoodMapper {
         food.setAllergies( foodDto.getAllergies() );
         // carry the calorie value back into the entity when converting DTO -> entity
         food.setCalories( foodDto.getCalories() );
+        // keep the tags on every save: updateFood rebuilds the entity from this DTO
+        food.setMealTypes( FoodSeer.constant.MealType.normalizeAll( foodDto.getMealTypes() ) );
 
         // Note: We do NOT map rating here.
         // The Food Entity automatically initializes rating to 0.0 for new items.
-        
+
         return food;
     }
 

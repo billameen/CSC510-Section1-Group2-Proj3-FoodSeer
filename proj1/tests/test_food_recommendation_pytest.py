@@ -1,13 +1,18 @@
 """Use Case #14 -- Get a food recommendation.
 
-Worth knowing before reading this file: FoodSeer does not have a recommendation
-endpoint. Recommendations.js pulls the whole menu and filters it in the browser.
-So there are two kinds of test here -- ones that hit the API to show the server
-does no filtering at all, and ones that run the browser's filter over real menu
-data to show what it gets wrong.
+In Project 1 FoodSeer had no recommendation endpoint: Recommendations.js pulled
+the whole menu and filtered it in the browser with exact matching, and these
+tests ran a port of that filter to show what it got wrong.
 
-The port of that filter lives in preference_filter() below. If
-food-seer-frontend/src/pages/Recommendations.js changes, this has to change too.
+Since Milestone 1b (#19) the server decides. GET /api/foods/safe applies the
+customer's saved restrictions with the backend's allergen matcher (plurals,
+groups such as "nuts", and diets such as "vegan"), their budget tier and stock,
+and every page that lists food shows what it returns. So these tests register a
+real customer, save their preferences and ask the server, with no copy of any
+filter in Python.
+
+GET /api/foods is still the unfiltered menu that staff and the inventory page
+use; test_the_food_api_applies_no_preferences_of_its_own records that.
 """
 
 import pytest
@@ -20,31 +25,15 @@ from api_helpers import (
     unique_name,
 )
 
-BUDGET_CAPS = {"budget": 10, "moderate": 20, "premium": 35}
 
+def safe_menu_names(cost_preference, dietary_restrictions):
+    """Register a customer with these preferences and return the names on their safe menu."""
+    _, customer = register_and_login("customer", "safe")
+    set_preferences(customer, cost_preference, dietary_restrictions)
 
-def preference_filter(food, cost_preference, dietary_restrictions):
-    """Port of filterFoodsByPreferences() from Recommendations.js.
-
-    Deliberately a literal translation, including the parts that are wrong --
-    the point is to test what the app actually does, not what it should do.
-    """
-    cap = BUDGET_CAPS.get((cost_preference or "").lower())
-    if cap is not None and food["price"] > cap:
-        return False
-
-    allergens = [a.lower() for a in (food.get("allergies") or [])]
-    if not allergens:
-        return True
-
-    restrictions = [
-        r.strip().lower()
-        for r in (dietary_restrictions or "").split(",")
-        if r.strip()
-    ]
-
-    # The JS compares with ===, so this is an exact match on purpose.
-    return not any(restriction in allergens for restriction in restrictions)
+    status, menu = api_request("GET", "/api/foods/safe", token=customer)
+    assert status == 200, menu
+    return [food["foodName"] for food in menu["foods"]]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -101,22 +90,29 @@ def test_a_customer_can_save_a_budget_and_a_restriction():
 
 
 def test_an_exactly_worded_restriction_hides_the_food(menu_item):
-    """This proves step 4 works when the wording happens to line up."""
+    """This proves step 4 works when the wording lines up."""
     food = menu_item(price=8, allergies=["peanut"])
 
-    assert preference_filter(food, "no-limit", "peanut") is False
+    assert food["foodName"] not in safe_menu_names("no-limit", "peanut")
+
+
+def test_a_food_without_the_allergen_is_still_shown(menu_item):
+    """This proves the safe menu hides only what it must."""
+    food = menu_item(price=8, allergies=["sesame"])
+
+    assert food["foodName"] in safe_menu_names("no-limit", "peanut")
 
 
 def test_a_plural_restriction_still_hides_the_food(menu_item):
     """This proves extension 4a, and it is the one that matters.
 
-    Expected to fail. The filter compares allergen and restriction with ===,
-    so a customer who wrote "peanuts" is shown a dish whose allergen is
-    recorded as "peanut". The app tells them it is safe to eat.
+    A customer who wrote "peanuts" must not be shown a dish whose allergen is
+    recorded as "peanut". (This failed in Project 1, when the browser compared
+    the two with ===.)
     """
     food = menu_item(price=8, allergies=["peanut"])
 
-    assert preference_filter(food, "no-limit", "peanuts") is False, (
+    assert food["foodName"] not in safe_menu_names("no-limit", "peanuts"), (
         f"{food['foodName']} contains peanut but survived a 'peanuts' restriction"
     )
 
@@ -124,11 +120,12 @@ def test_a_plural_restriction_still_hides_the_food(menu_item):
 def test_a_broader_restriction_still_hides_the_food(menu_item):
     """This proves extension 4a again with a category rather than a plural.
 
-    Expected to fail. "nuts" does not equal "tree nuts".
+    "nuts" covers "tree nuts". (This failed in Project 1: "nuts" does not
+    equal "tree nuts".)
     """
     food = menu_item(price=8, allergies=["tree nuts"])
 
-    assert preference_filter(food, "no-limit", "nuts") is False, (
+    assert food["foodName"] not in safe_menu_names("no-limit", "nuts"), (
         f"{food['foodName']} contains tree nuts but survived a 'nuts' restriction"
     )
 
@@ -136,22 +133,30 @@ def test_a_broader_restriction_still_hides_the_food(menu_item):
 def test_premium_customers_can_see_the_whole_menu(menu_item):
     """This proves extension 3b.
 
-    Expected to fail. "premium" is capped at 35, so the customer who picked the
-    most permissive tier is the only one who cannot see a $40 dish.
+    Premium has no price cap. (This failed in Project 1, when premium was
+    capped at $35 and hid a $40 dish.)
     """
     expensive = menu_item(price=40)
 
-    assert preference_filter(expensive, "premium", "") is True, (
+    assert expensive["foodName"] in safe_menu_names("premium", ""), (
         "the premium tier hid a dish it should have shown"
     )
 
 
-def test_the_food_api_applies_no_preferences_of_its_own(menu_item):
-    """This proves extension 5a: filtering is presentation only.
+def test_a_budget_customer_is_not_shown_an_expensive_dish(menu_item):
+    """This proves step 3: the budget tier ($10) is applied on the server too."""
+    expensive = menu_item(price=15)
 
-    Expected to fail. The customer says they cannot eat peanuts, and
-    GET /api/foods hands back the peanut dish anyway, because no filtering
-    happens on the server at all.
+    assert expensive["foodName"] not in safe_menu_names("budget", "")
+
+
+def test_the_food_api_applies_no_preferences_of_its_own(menu_item):
+    """This proves extension 5a for GET /api/foods.
+
+    Expected to fail, and it stays that way on purpose. GET /api/foods is the
+    whole menu, which staff and the inventory page need, so it still hands the
+    peanut dish to a peanut-allergic customer. Customers' pages use
+    GET /api/foods/safe instead; the next test shows that one hides the dish.
     """
     food = menu_item(price=8, allergies=["peanut"])
     _, customer = register_and_login("customer", "allergic")
@@ -165,3 +170,21 @@ def test_the_food_api_applies_no_preferences_of_its_own(menu_item):
         "the API returned a dish the customer is allergic to -- "
         "any client that skips the browser filter shows it"
     )
+
+
+def test_the_safe_menu_applies_the_customers_preferences(menu_item):
+    """This proves extension 5a is closed for customers: GET /api/foods/safe filters on the server.
+
+    The same customer and dish as the test above, through the endpoint every
+    customer page now uses.
+    """
+    food = menu_item(price=8, allergies=["peanut"])
+    _, customer = register_and_login("customer", "allergic")
+    set_preferences(customer, "budget", "peanut")
+
+    status, menu = api_request("GET", "/api/foods/safe", token=customer)
+    assert status == 200, menu
+
+    returned = [item["foodName"] for item in menu["foods"]]
+    assert food["foodName"] not in returned, "the safe menu returned a dish the customer is allergic to"
+    assert menu["hiddenForAllergens"] >= 1

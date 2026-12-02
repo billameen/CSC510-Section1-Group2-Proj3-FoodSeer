@@ -2,6 +2,7 @@ package FoodSeer.frontend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 
 import FoodSeer.entity.User;
-import FoodSeer.entity.Order;
 import FoodSeer.repositories.UserRepository;
 import FoodSeer.repositories.OrderRepository;
 import io.github.bonigarcia.wdm.WebDriverManager;
@@ -25,6 +25,7 @@ import io.github.bonigarcia.wdm.WebDriverManager;
 import java.util.List;
 import java.util.function.Predicate;
 
+@Tag("e2e")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 @AutoConfigureMockMvc
 public class DriverDashboardTest {

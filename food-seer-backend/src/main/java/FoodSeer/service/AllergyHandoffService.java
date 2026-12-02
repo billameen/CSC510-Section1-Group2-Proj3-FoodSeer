@@ -1,11 +1,11 @@
 package FoodSeer.service;
 
+import FoodSeer.live.OrderEventRecorder;
 import FoodSeer.entity.AllergyAcknowledgment;
 import FoodSeer.entity.Order;
 import FoodSeer.entity.User;
 import FoodSeer.repositories.AllergyAcknowledgmentRepository;
 import FoodSeer.repositories.OrderRepository;
-import FoodSeer.service.UserService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,6 +22,10 @@ public class AllergyHandoffService {
 
     @Autowired
     private UserService userService;
+
+    /** Records the acknowledgement in the order's timeline. */
+    @Autowired
+    private OrderEventRecorder timeline;
 
     @Transactional
     public AllergyAcknowledgment acknowledge(Long orderId, String role) {
@@ -43,10 +47,9 @@ public class AllergyHandoffService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Order not found"));
 
-        if (order.getIsFulfilled()
-                || "Delivered".equalsIgnoreCase(order.getStatus())) {
+        if (order.getStatus() != null && order.getStatus().isFinal()) {
             throw new IllegalStateException(
-                "Cannot acknowledge an order that has already been completed");
+                "Cannot acknowledge an order that has already been delivered or cancelled");
         }
 
         if (order.getAllergyRestrictions() == null
@@ -83,7 +86,9 @@ public class AllergyHandoffService {
                         role
                 );
 
-        return acknowledgmentRepository.save(acknowledgment);
+        final AllergyAcknowledgment saved = acknowledgmentRepository.save(acknowledgment);
+        timeline.allergyAcknowledged(order, currentUser, role);
+        return saved;
     }
 
     public boolean isAcknowledged(Long orderId, String role) {

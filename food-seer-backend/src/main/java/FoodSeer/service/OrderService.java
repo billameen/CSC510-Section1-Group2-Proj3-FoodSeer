@@ -2,7 +2,9 @@ package FoodSeer.service;
 
 import java.util.List;
 
+import FoodSeer.dto.NewOrderRequest;
 import FoodSeer.dto.OrderDto;
+import FoodSeer.dto.OrderEventDto;
 import FoodSeer.exception.ResourceNotFoundException;
 
 /**
@@ -17,7 +19,7 @@ public interface OrderService {
      *            the order to create
      * @return the created order as a DTO
      */
-    OrderDto createOrder(OrderDto orderDto);
+    OrderDto createOrder(NewOrderRequest request);
 
     /**
      * Retrieves an order by its ID.
@@ -37,14 +39,6 @@ public interface OrderService {
      */
     List<OrderDto> getAllOrders();
 
-    /**
-     * Marks an order as fulfilled.
-     *
-     * @param orderId
-     *            the ID of the order to fulfill
-     * @return the updated order as a DTO
-     */
-    OrderDto fulfillOrder(long orderId);
 
     /**
      * Retrieves all fulfilled orders.
@@ -84,7 +78,24 @@ public interface OrderService {
     OrderDto updateOrder(final Long id, String username, String status);
     OrderDto claimOrder(Long orderId);
 
+    /**
+     * Cancels an order and releases its reserved stock.
+     *
+     * @param orderId the order
+     * @return the cancelled order
+     */
+    OrderDto cancelOrder(Long orderId);
+
     List<OrderDto> getAvailableOrders();
 
     List<OrderDto> getActiveOrders(String username);
+
+    /**
+     * @param id
+     *            the order
+     * @return its timeline, oldest first
+     * @throws FoodSeer.exception.ResourceNotFoundException
+     *             if there is no such order
+     */
+    List<OrderEventDto> getOrderEvents(Long id);
 }

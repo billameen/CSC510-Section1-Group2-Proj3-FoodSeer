@@ -3,13 +3,20 @@ package FoodSeer.entity;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column; // Added this import
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 /**
  * This class represents a Food entity.
@@ -64,8 +71,31 @@ public class Food {
      * Calorie count for this food item. Nullable: staff may not have
      * recorded a value yet, which is distinct from a food having 0 calories.
      */
+    /**
+     * False once staff delete the food. It is hidden from the menu and can't
+     * be ordered, but the row stays so past orders, ratings and allergy
+     * trace-back still find it.
+     */
+    @Column(name = "active", nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+
     // Integer (not int) so "no value recorded" can be represented as null
     private Integer calories;
+
+    /**
+     * The meals this dish may be planned for (BREAKFAST, LUNCH, DINNER), so the
+     * weekly planner never puts a bagel at dinner. Empty means any meal.
+     *
+     * Loaded with the food (in batched follow-up queries, never a join), so a
+     * FoodDto can be built after the database session has closed. A join
+     * would clash with Inventory's eager list of foods.
+     */
+    @ElementCollection ( fetch = FetchType.EAGER )
+    @Fetch ( FetchMode.SELECT )
+    @BatchSize ( size = 100 )
+    @CollectionTable ( name = "food_meal_types", joinColumns = @JoinColumn ( name = "food_id" ) )
+    @Column ( name = "meal_type", length = 20 )
+    private List<String> mealTypes = new ArrayList<>();
 
     /**
      * Constructor for Hibernate
@@ -247,5 +277,37 @@ public class Food {
     // plain field setter, used by FoodMapper and the service layer
     public void setCalories(final Integer calories) {
         this.calories = calories;
+    }
+
+    /**
+     * @return the meals this dish may be planned for; empty means any meal
+     */
+    public List<String> getMealTypes () {
+        return mealTypes;
+    }
+
+    /**
+     * Sets the meals this dish may be planned for.
+     *
+     * @param mealTypes
+     *            BREAKFAST, LUNCH and/or DINNER; null or empty means any meal
+     */
+    public void setMealTypes ( final List<String> mealTypes ) {
+        this.mealTypes = mealTypes == null ? new ArrayList<>() : new ArrayList<>( mealTypes );
+    }
+
+    /**
+     * @return false if the food was deleted from the menu
+     */
+    public boolean isActive () {
+        return active;
+    }
+
+    /**
+     * @param active
+     *            false to take the food off the menu
+     */
+    public void setActive ( final boolean active ) {
+        this.active = active;
     }
 }

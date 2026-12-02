@@ -1,5 +1,6 @@
 package FoodSeer.service.impl;
 
+import FoodSeer.constant.OrderStatus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -39,7 +40,7 @@ public class FoodServiceImpl implements FoodService {
     /** Connection to the repository to work with the DAO + database */
     @Autowired
     private InventoryService inventoryService;
-    
+
     /** Connection to the order repository */
     @Autowired
     private OrderRepository orderRepository;
@@ -130,52 +131,29 @@ public class FoodServiceImpl implements FoodService {
      */
     @Override
     public List<FoodDto> getAllFoods () {
-        final List<Food> foods = foodRepository.findAll();
+        // Deleted foods stay in the database for order history, but not on the menu.
+        final List<Food> foods = foodRepository.findByActiveTrue();
         return foods.stream().map( FoodMapper::mapToFoodDto ).collect( Collectors.toList() );
     }
 
     /**
-     * Deletes the food with the given id
+     * Takes a food off the menu. It is a soft delete: the row stays, so past
+     * orders keep their items, ratings keep pointing at it, and allergy
+     * trace-back can still find who ate it. Orders already placed keep their
+     * reserved stock and can still be delivered.
      *
      * @param foodId
      * food's id
      * @throws ResourceNotFoundException
      * if the food doesn't exist
-     * @throws IllegalStateException
-     * if the food is part of an unfulfilled order
      */
     @Override
     @Transactional
     public void deleteFood ( final Long foodId ) {
         final Food food = foodRepository.findById( foodId ).orElseThrow(
                 () -> new ResourceNotFoundException( "Food does not exist with id " + foodId ) );
-        
-        // Find all orders containing this food
-        final List<Order> ordersWithFood = orderRepository.findOrdersContainingFood(food);
-        
-        // Check if any unfulfilled orders contain this food
-        final List<Order> unfulfilledOrders = ordersWithFood.stream()
-                .filter(order -> !order.getIsFulfilled())
-                .collect(Collectors.toList());
-        
-        if (!unfulfilledOrders.isEmpty()) {
-            throw new IllegalStateException("Cannot delete food that is part of unfulfilled orders. " +
-                    "There are " + unfulfilledOrders.size() + " unfulfilled order(s) containing this food.");
-        }
-        
-        // Remove the food from all fulfilled orders before deletion
-        for (final Order order : ordersWithFood) {
-            // Remove the food from the order's foods list
-            order.getFoods().removeIf(f -> f.getId().equals(food.getId()));
-            // Save and flush to update the join table immediately
-            orderRepository.saveAndFlush(order);
-        }
-        
-        // Flush all pending changes to ensure join table is updated
-        orderRepository.flush();
-        
-        // Now safe to delete the food
-        foodRepository.delete( food );
+        food.setActive( false );
+        foodRepository.save( food );
     }
 
     /**
@@ -202,6 +180,17 @@ public class FoodServiceImpl implements FoodService {
             }
         }
         return false;
+    }
+
+    @Override
+    @Transactional
+    public FoodDto setMealTypes ( final String name, final List<String> mealTypes ) {
+        final List<String> tidy = FoodSeer.constant.MealType.normalizeAll( mealTypes );
+        final Food food = foodRepository.findByActiveTrue().stream()
+                .filter( f -> name != null && name.equals( f.getFoodName() ) ).findFirst()
+                .orElseThrow( () -> new ResourceNotFoundException( "Food does not exist with name " + name ) );
+        food.setMealTypes( tidy );
+        return FoodMapper.mapToFoodDto( foodRepository.saveAndFlush( food ) );
     }
 
     /**
@@ -307,12 +296,14 @@ public class FoodServiceImpl implements FoodService {
     // --- UPDATED METHOD FOR ONE RATING PER ORDER LOGIC ---
 
     /**
-     * Rates a food item ONLY if the order is fulfilled AND not already rated.
+     * Rates a food item ONLY if the order is delivered AND not already rated.
+     * Who may call this (the order's own customer) is checked by the
+     * controller's @PreAuthorize.
      */
     @Override
     @Transactional
     public FoodDto rateFoodInOrder(Long orderId, Long foodId, Double rating) {
-        
+
         // 1. Validate Input
         if (rating == null || rating < 0 || rating > 5) {
              throw new IllegalArgumentException("Rating must be between 0 and 5");
@@ -322,15 +313,16 @@ public class FoodServiceImpl implements FoodService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
 
-        // 3. GATEKEEPER: Is the order fulfilled?
-        if (!order.getIsFulfilled()) {
-            throw new IllegalStateException("You cannot rate an item from an order that has not been delivered/fulfilled yet.");
+        // 3. GATEKEEPER: Has the driver delivered it? (Staff marking an order
+        // fulfilled only means it's ready; the customer hasn't eaten it yet.)
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new IllegalStateException("You can only rate food from an order that has been delivered.");
         }
 
         // 4. VALIDATION: Did they actually buy this food in this order?
         boolean foodIsInOrder = order.getFoods().stream()
                 .anyMatch(f -> f.getId().equals(foodId));
-        
+
         if (!foodIsInOrder) {
             throw new IllegalArgumentException("Food item " + foodId + " is not part of Order " + orderId);
         }

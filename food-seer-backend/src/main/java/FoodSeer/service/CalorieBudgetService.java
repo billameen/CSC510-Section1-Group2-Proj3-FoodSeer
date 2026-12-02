@@ -23,11 +23,12 @@ public interface CalorieBudgetService {
     CalorieBudgetDto getBudgetFor(User user);
 
     /**
-     * Returns menu items that fit within the given user's remaining
-     * calorie budget. Falls back to the full menu, with budgetApplied=false,
-     * if the budget cannot be computed (no fitness data, or no goal set).
+     * Returns menu items that are safe for the given user's saved allergies
+     * and fit within their remaining calorie budget. Falls back to every
+     * safe item, with budgetApplied=false, if the budget cannot be computed
+     * (no fitness data, or no goal set). Unsafe items are never returned.
      */
-    // returns the budget-filtered (or, if not computable, full) menu for the given user
+    // returns the allergy-safe, budget-filtered (or, if not computable, every safe) menu for the given user
     FoodRecommendationDto getRecommendedFoodsFor(User user);
 
     /**

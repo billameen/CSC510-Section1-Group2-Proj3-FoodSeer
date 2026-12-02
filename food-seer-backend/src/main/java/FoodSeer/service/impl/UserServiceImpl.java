@@ -3,29 +3,26 @@ package FoodSeer.service.impl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import FoodSeer.entity.Order;
+import FoodSeer.constant.BudgetTier;
+import FoodSeer.constant.UserRole;
+import FoodSeer.entity.DriverStats;
+import FoodSeer.exception.ResourceNotFoundException;
+import FoodSeer.repositories.DriverStatsRepository;
 import FoodSeer.entity.User;
-// used to clean up a user's meal logs before deleting them, in deleteUser below
-import FoodSeer.repositories.MealLogRepository;
-import FoodSeer.repositories.OrderRepository;
 import FoodSeer.repositories.UserRepository;
 import FoodSeer.service.UserService;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import java.util.List;
 import java.util.Optional;
 
 @Service
 public class UserServiceImpl implements UserService {
     @Autowired
     private UserRepository userRepository;
-    
-    @Autowired
-    private OrderRepository orderRepository;
 
-    // used by deleteUser below to avoid an FK-constraint failure on delete
+    // gives a user promoted to driver the stats row the driver dashboard reads
     @Autowired
-    private MealLogRepository mealLogRepository;
+    private DriverStatsRepository driverStatsRepository;
 
     @Override
     public User getCurrentUser () {
@@ -41,44 +38,67 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public java.util.List<User> listUsers() {
-        return userRepository.findAll();
+        return userRepository.findByActiveTrue();
     }
 
     @Override
     public User findById(final Long id) {
-        return userRepository.findById(id).orElse(null);
+        return userRepository.findById(id).filter(User::isActive).orElse(null);
     }
 
+    /**
+     * Changes a user's role. The role is parsed, so an empty or invented role
+     * is a 400. Demoting the last admin is a 409, since nobody could manage
+     * users afterwards. A user who becomes a driver gets a driver-stats row,
+     * which the driver dashboard needs.
+     */
     @Override
     public User updateUserRole(final Long id, final String role) {
-        final Optional<User> u = userRepository.findById(id);
-        if (u.isEmpty()) return null;
+        final UserRole newRole = UserRole.parse(role);
+        final Optional<User> u = userRepository.findById(id).filter(User::isActive);
+        if (u.isEmpty()) {
+            return null;
+        }
         final User user = u.get();
-        user.setRole(role);
+        if (isLastAdmin(user) && newRole != UserRole.ADMIN) {
+            throw new IllegalStateException("You cannot remove the last admin. Make someone else an admin first.");
+        }
+        user.setRole(newRole.authority());
+        if (newRole == UserRole.DRIVER && driverStatsRepository.findByUsername(user.getUsername()).isEmpty()) {
+            final DriverStats stats = new DriverStats();
+            stats.setUsername(user.getUsername());
+            driverStatsRepository.save(stats);
+        }
         return userRepository.save(user);
     }
 
+    /**
+     * Deletes a user's account. It is a soft delete: the account is
+     * deactivated (no login, not listed) but its orders and meal logs stay, so
+     * order history and allergy trace-back over those orders keep working. An
+     * admin can't delete their own account, and nobody can delete the last
+     * admin (409 for both), so the team can't lock itself out.
+     */
     @Override
     public void deleteUser(final Long id) {
-        // First, find the user
-        final Optional<User> userOpt = userRepository.findById(id);
-        if (userOpt.isEmpty()) {
-            return; // User doesn't exist, nothing to delete
+        final User user = userRepository.findById(id).filter(User::isActive)
+                .orElseThrow(() -> new ResourceNotFoundException("User does not exist with id " + id));
+
+        final User caller = getCurrentUser();
+        if (caller != null && caller.getId() == user.getId()) {
+            throw new IllegalStateException("You cannot delete your own account.");
         }
-        
-        final User user = userOpt.get();
+        if (isLastAdmin(user)) {
+            throw new IllegalStateException("You cannot delete the last admin.");
+        }
 
-        // Delete all orders associated with this user
-        final List<Order> userOrders = orderRepository.findByUser(user);
-        orderRepository.deleteAll(userOrders);
+        user.setActive(false);
+        userRepository.save(user);
+    }
 
-        // Delete all meal logs associated with this user (same FK-constraint
-        // reasoning as orders above - deleting the user first would fail).
-        // look up then delete, same two-step pattern used for orders above
-        mealLogRepository.deleteAll(mealLogRepository.findByUser(user));
-
-        // Now delete the user
-        userRepository.deleteById(id);
+    private boolean isLastAdmin(final User user) {
+        return UserRole.ADMIN.authority().equals(user.getRole())
+                && userRepository.countByRoleAndActiveTrue(UserRole.ADMIN.authority()) <= 1;
     }
 
     @Override
@@ -90,10 +110,16 @@ public class UserServiceImpl implements UserService {
     @Override
     // signature extended with a 4th parameter, dailyCalorieGoal
     public User updateUserPreferences(String username, String costPreference, String dietaryRestrictions, Integer dailyCalorieGoal) {
+        // Only the four tiers are stored, always in the same spelling; anything
+        // else is a 400 (IllegalArgumentException) before the user is touched.
+        // Null or blank clears the preference, which means no limit.
+        final BudgetTier tier = BudgetTier.parse(costPreference);
         final Optional<User> u = userRepository.findByUsername(username);
-        if (u.isEmpty()) return null;
+        if (u.isEmpty()) {
+            return null;
+        }
         final User user = u.get();
-        user.setCostPreference(costPreference);
+        user.setCostPreference(tier == null ? null : tier.value());
         user.setDietaryRestrictions(dietaryRestrictions);
         // Partial update: a request that omits dailyCalorieGoal (null) must not
         // wipe out a previously-set goal, since the existing frontend preferences

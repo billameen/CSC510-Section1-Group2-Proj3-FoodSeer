@@ -32,6 +32,7 @@ import FoodSeer.dto.FoodRecommendationDto;
 import FoodSeer.dto.MealLogEntryDto;
 import FoodSeer.entity.Food;
 import FoodSeer.entity.MealLog;
+import FoodSeer.constant.OrderStatus;
 import FoodSeer.entity.Order;
 import FoodSeer.entity.User;
 // converts Food entities to FoodDto for the response
@@ -41,6 +42,8 @@ import FoodSeer.repositories.MealLogRepository;
 import FoodSeer.repositories.OrderRepository;
 import FoodSeer.service.CalorieBudgetService;
 import FoodSeer.service.FitnessDataService;
+// the one rule for whether a dish is safe for a customer's saved restrictions
+import FoodSeer.service.MenuSafety;
 
 // registers this class with Spring so it can be @Autowired into controllers
 @Service
@@ -107,7 +110,8 @@ public class CalorieBudgetServiceImpl implements CalorieBudgetService {
                 : null;
 
         // assemble and return the full budget response
-        return new CalorieBudgetDto(caloriesBurnedToday, fitnessDataTracked, dailyCalorieGoal, goalSet, caloriesConsumedToday, loggedMealsToday, remainingCalories);
+        return new CalorieBudgetDto(caloriesBurnedToday, fitnessDataTracked, dailyCalorieGoal, goalSet,
+                caloriesConsumedToday, loggedMealsToday, remainingCalories);
     }
 
     // implements the "log one meal" half of the interface
@@ -152,40 +156,45 @@ public class CalorieBudgetServiceImpl implements CalorieBudgetService {
         // reuse the same budget computation used for the standalone budget endpoint
         final CalorieBudgetDto budget = getBudgetFor(user);
         // the full catalog, to filter down from
-        final List<Food> allFoods = foodRepository.findAll();
+        final List<Food> allFoods = foodRepository.findByActiveTrue();
+        // the customer's saved allergies and diets, applied before calories (#19)
+        final String restrictions = user == null ? null : user.getDietaryRestrictions();
 
-        // if we don't have a real number to filter by, don't guess - show everything instead
-        if (budget.remainingCalories() == null) {
-            // Budget could not be computed - show the full, unfiltered menu
-            // rather than guessing at a goal or assuming zero burned.
-            // map every food straight to its DTO, unfiltered
-            final List<FoodDto> foods = allFoods.stream().map(FoodMapper::mapToFoodDto).toList();
-            // budgetApplied=false signals to the frontend that this is the full menu, not a filtered one
-            return new FoodRecommendationDto(foods, budget, false, 0);
-        }
-
-        // accumulator for foods that fit within the remaining budget
-        final List<FoodDto> withinBudget = new ArrayList<>();
+        // only a real number is used to filter by calories; otherwise every safe dish is shown
+        final boolean budgetApplied = budget.remainingCalories() != null;
+        // accumulator for safe foods that fit within the remaining budget (or every safe food)
+        final List<FoodDto> recommended = new ArrayList<>();
+        // running count of foods skipped because they contain one of the customer's allergies
+        int excludedForAllergens = 0;
         // running count of foods skipped because they have no calorie value at all
         int excludedForMissingCalories = 0;
         // walk every food in the catalog once
         for (final Food food : allFoods) {
+            // the same rule as the safe menu and the AI assistant, so the pages agree
+            if (!MenuSafety.isSafeFor(food, restrictions)) {
+                excludedForAllergens++;
+                continue;
+            }
+            if (!budgetApplied) {
+                // no budget to judge by - show every safe food rather than guessing at a goal
+                recommended.add(FoodMapper.mapToFoodDto(food));
+                continue;
+            }
             // a food with no recorded calories can't be judged, so it's excluded (not assumed to be 0)
             if (food.getCalories() == null) {
                 // tally the exclusion so the frontend can explain why the list looks smaller
                 excludedForMissingCalories++;
-                // skip to the next food
                 continue;
             }
             // include this food only if it fits within what's left of the budget
             if (food.getCalories() <= budget.remainingCalories()) {
-                // map to DTO and add to the result list
-                withinBudget.add(FoodMapper.mapToFoodDto(food));
+                recommended.add(FoodMapper.mapToFoodDto(food));
             }
         }
 
-        // budgetApplied=true here since filtering actually happened
-        return new FoodRecommendationDto(withinBudget, budget, true, excludedForMissingCalories);
+        // budgetApplied tells the frontend whether calorie filtering actually happened
+        return new FoodRecommendationDto(recommended, budget, budgetApplied, excludedForMissingCalories,
+                excludedForAllergens);
     }
 
     /**
@@ -208,6 +217,10 @@ public class CalorieBudgetServiceImpl implements CalorieBudgetService {
             final LocalDateTime createdAt = order.getCreatedAt();
             // orders created before this field existed have no timestamp - skip them rather than guessing
             if (createdAt == null) {
+                continue;
+            }
+            // a cancelled order was never eaten
+            if (order.getStatus() == OrderStatus.CANCELLED) {
                 continue;
             }
             // createdAt is already in the server's local time, so take its calendar date
@@ -248,6 +261,10 @@ public class CalorieBudgetServiceImpl implements CalorieBudgetService {
             final LocalDateTime createdAt = order.getCreatedAt();
             // orders from before this field existed have no date to group by - skip rather than guessing
             if (createdAt == null) {
+                continue;
+            }
+            // a cancelled order was never eaten
+            if (order.getStatus() == OrderStatus.CANCELLED) {
                 continue;
             }
             // the calendar day this order counts toward

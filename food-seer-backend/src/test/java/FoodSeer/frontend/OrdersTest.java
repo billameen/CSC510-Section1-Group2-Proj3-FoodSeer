@@ -3,182 +3,225 @@ package FoodSeer.frontend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.File;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.Alert;
-import org.openqa.selenium.NoAlertPresentException;
-import org.openqa.selenium.support.ui.Select;
-import java.util.List;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.Select;
+import org.openqa.selenium.support.ui.WebDriverWait;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
+import FoodSeer.dto.NewOrderRequest;
+import FoodSeer.entity.DriverStats;
+import FoodSeer.entity.Food;
+import FoodSeer.entity.User;
+import FoodSeer.repositories.DriverStatsRepository;
+import FoodSeer.repositories.FoodRepository;
+import FoodSeer.repositories.OrderEventRepository;
+import FoodSeer.repositories.OrderRepository;
+import FoodSeer.repositories.OutboxEventRepository;
+import FoodSeer.repositories.UserRepository;
+import FoodSeer.service.OrderService;
 import io.github.bonigarcia.wdm.WebDriverManager;
 
-public class OrdersTest {
+/**
+ * Rating dishes on the customer's My Orders page, against the real app:
+ * this test's backend on :8080 and the React app on :3000. It replaces an
+ * older test that clicked through a hand-written HTML copy of the page.
+ */
+@Tag ( "e2e" )
+@SpringBootTest ( webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT )
+// Not used here, but it keeps this class's Spring context identical to the
+// other e2e tests'. A different context would start a second server on 8080
+// while the cached one still holds it ("Port 8080 is already in use").
+@AutoConfigureMockMvc
+class OrdersTest {
 
-    private ChromeDriver driver;
+    private static final String   BASE_URL  = "http://localhost:3000/";
+    private static final String   CUSTOMER  = "ratingcustomerui";
+    private static final String   DRIVER    = "ratingdriverui";
+    private static final String   DELIVERED = "Rating UI delivered order";
+    private static final String   PLACED    = "Rating UI placed order";
+
+    @Autowired
+    private UserRepository        userRepository;
+    @Autowired
+    private DriverStatsRepository driverStatsRepository;
+    @Autowired
+    private FoodRepository        foodRepository;
+    @Autowired
+    private OrderRepository       orderRepository;
+    @Autowired
+    private OrderEventRepository  events;
+    @Autowired
+    private OutboxEventRepository outbox;
+    @Autowired
+    private OrderService          orderService;
+    @Autowired
+    private PasswordEncoder       passwordEncoder;
+
+    private final List<Food>      foods     = new ArrayList<>();
+    private ChromeDriver          browser;
+    private Food                  deliveredDish;
 
     @BeforeEach
-    public void setUp() {
-        WebDriverManager.chromedriver().setup();
-        ChromeOptions options = new ChromeOptions();
-        options.addArguments("--headless=new");
-        options.addArguments("--no-sandbox");
-        options.addArguments("--disable-dev-shm-usage");
-        driver = new ChromeDriver(options);
+    void setUp () {
+        if ( System.getProperty( "webdriver.chrome.driver" ) == null ) {
+            WebDriverManager.chromedriver().setup();
+        }
+        cleanUp();
+        userRepository.save( User.builder().username( CUSTOMER ).email( CUSTOMER + "@test.com" )
+                .password( passwordEncoder.encode( "password123" ) ).role( "ROLE_CUSTOMER" )
+                .costPreference( "MODERATE" ).dietaryRestrictions( "" ).build() );
+        userRepository.save( User.builder().username( DRIVER ).email( DRIVER + "@test.com" )
+                .password( passwordEncoder.encode( "password123" ) ).role( "ROLE_DRIVER" ).build() );
+        final DriverStats stats = new DriverStats();
+        stats.setUsername( DRIVER );
+        driverStatsRepository.save( stats );
+
+        deliveredDish = save( new Food( "RATING UI CURRY", 10, 12, new ArrayList<>() ) );
+        final Food waitingDish = save( new Food( "RATING UI SALAD", 10, 9, new ArrayList<>() ) );
+
+        final Long deliveredId = placeOrder( DELIVERED, deliveredDish );
+        placeOrder( PLACED, waitingDish );
+
+        // The driver takes the first order all the way to Delivered, through
+        // the same state machine the driver dashboard uses.
+        actAs( DRIVER, "ROLE_DRIVER" );
+        orderService.claimOrder( deliveredId );
+        orderService.updateOrder( deliveredId, DRIVER, "PICKED_UP" );
+        orderService.updateOrder( deliveredId, DRIVER, "DELIVERED" );
+        SecurityContextHolder.clearContext();
+
+        final ChromeOptions options = new ChromeOptions();
+        options.addArguments( "--no-sandbox", "--disable-dev-shm-usage", "--headless=new", "--window-size=1400,1000" );
+        browser = new ChromeDriver( options );
     }
 
     @AfterEach
-    public void tearDown() {
-        if (driver != null) {
-            driver.quit();
+    void tearDown () {
+        if ( browser != null ) {
+            browser.quit();
         }
+        SecurityContextHolder.clearContext();
+        cleanUp();
+    }
+
+    private Food save ( final Food food ) {
+        final Food saved = foodRepository.save( food );
+        foods.add( saved );
+        return saved;
+    }
+
+    private Long placeOrder ( final String name, final Food food ) {
+        actAs( CUSTOMER, "ROLE_CUSTOMER" );
+        final Long id = orderService.createOrder( NewOrderRequest.of( name, List.of( food.getId() ) ) ).getId();
+        SecurityContextHolder.clearContext();
+        return id;
+    }
+
+    private static void actAs ( final String username, final String role ) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken( username, null, List.of( new SimpleGrantedAuthority( role ) ) ) );
+    }
+
+    private void cleanUp () {
+        userRepository.findByUsername( CUSTOMER ).ifPresent( customer -> {
+            orderRepository.findByUser( customer ).forEach( order -> {
+                outbox.deleteAll( outbox.findByOrderIdOrderByIdAsc( order.getId() ) );
+                events.deleteAll( events.findByOrderIdOrderByIdAsc( order.getId() ) );
+                orderRepository.delete( order );
+            } );
+            userRepository.delete( customer );
+        } );
+        driverStatsRepository.findByUsername( DRIVER ).ifPresent( driverStatsRepository::delete );
+        userRepository.findByUsername( DRIVER ).ifPresent( userRepository::delete );
+        foods.forEach( food -> foodRepository.deleteById( food.getId() ) );
+        foods.clear();
+    }
+
+    private WebDriverWait waitFor () {
+        return new WebDriverWait( browser, Duration.ofSeconds( 10 ) );
+    }
+
+    private void openMyOrders () {
+        browser.get( BASE_URL );
+        waitFor().until( ExpectedConditions.visibilityOfElementLocated( By.id( "username" ) ) ).sendKeys( CUSTOMER );
+        browser.findElement( By.id( "password" ) ).sendKeys( "password123" );
+        browser.findElement( By.cssSelector( "button[type='submit']" ) ).click();
+        waitFor().until( ExpectedConditions.urlContains( "preferences" ) );
+        browser.get( BASE_URL + "orders" );
+    }
+
+    /** The order card whose heading is exactly this order's name. */
+    private static By card ( final String orderName ) {
+        return By.xpath( "//div[contains(@class,'order-card')][.//h3[normalize-space(.)='" + orderName + "']]" );
+    }
+
+    /** Waits for the order's card and scrolls it into view, so its controls can be used. */
+    private WebElement waitForCard ( final String orderName ) {
+        final WebElement found = waitFor().until( ExpectedConditions.presenceOfElementLocated( card( orderName ) ) );
+        ( (JavascriptExecutor) browser ).executeScript( "arguments[0].scrollIntoView({block: 'center'});", found );
+        return found;
+    }
+
+    private static String text ( final WebElement element ) {
+        final String text = element.getAttribute( "textContent" );
+        return text == null ? "" : text;
     }
 
     @Test
-    public void testDefaultRatingValueAndSubmit() throws Exception {
-        // Load the local mock HTML page
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
+    void aDeliveredDishIsRatedOnceAndTheRatingIsSaved () {
+        openMyOrders();
+        final WebElement order = waitForCard( DELIVERED );
 
-        // Ensure select exists and default value is 5
-        WebElement select = driver.findElement(By.id("rating-select-100"));
-        assertEquals("5", select.getAttribute("value"));
+        final Select rating = new Select( order.findElement( By.tagName( "select" ) ) );
+        assertEquals( "5", rating.getFirstSelectedOption().getAttribute( "value" ), "ratings start at 5 stars" );
+        rating.selectByValue( "3.5" );
+        order.findElement( By.xpath( ".//button[normalize-space(.)='Rate']" ) ).click();
 
-        // Click the Rate button and accept the alert
-        WebElement rateBtn = driver.findElement(By.id("rate-btn-100"));
-        rateBtn.click();
-
-        Alert alert = driver.switchTo().alert();
-        assertTrue(alert.getText().toLowerCase().contains("rating submitted"));
+        final Alert alert = waitFor().until( ExpectedConditions.alertIsPresent() );
+        assertTrue( alert.getText().contains( "Rating submitted" ), alert.getText() );
         alert.accept();
 
-        // After accepting, the button should be disabled and show Rated
-        WebElement afterBtn = driver.findElement(By.id("rate-btn-100"));
-        assertTrue(afterBtn.getAttribute("disabled") != null || !afterBtn.isEnabled());
-        assertTrue(afterBtn.getText().contains("Rated"));
+        waitFor().until( d -> text( d.findElement( card( DELIVERED ) ) ).contains( "Rated" ) );
+        final Food saved = foodRepository.findById( deliveredDish.getId() ).orElseThrow();
+        assertEquals( 3.5, saved.getRating(), 0.0001 );
+        assertEquals( 1, saved.getNumberOfRatings().intValue() );
+
+        // After a reload the dish still shows as rated, with nothing left to submit.
+        browser.navigate().refresh();
+        final WebElement reloaded = waitForCard( DELIVERED );
+        waitFor().until( d -> text( d.findElement( card( DELIVERED ) ) ).contains( "Rated" ) );
+        assertTrue( reloaded.findElements( By.xpath( ".//button[normalize-space(.)='Rate']" ) ).isEmpty(),
+                "a rated dish has no Rate button" );
     }
 
     @Test
-    public void testChangeRatingThenSubmit() throws Exception {
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
+    void anOrderThatIsNotDeliveredCannotBeRated () {
+        openMyOrders();
+        final WebElement order = waitForCard( PLACED );
 
-        WebElement select = driver.findElement(By.id("rating-select-100"));
-        // Change to 3
-        select.sendKeys("3");
-        assertEquals("3", select.getAttribute("value"));
-
-        WebElement rateBtn = driver.findElement(By.id("rate-btn-100"));
-        rateBtn.click();
-
-        Alert alert = driver.switchTo().alert();
-        alert.accept();
-
-        WebElement afterBtn = driver.findElement(By.id("rate-btn-100"));
-        assertTrue(afterBtn.getText().contains("Rated"));
-    }
-
-    @Test
-    public void testOrderCardAndFoodPresence() throws Exception {
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
-
-        // Ensure order card exists
-        WebElement orderCard = driver.findElement(By.id("order-1"));
-        assertTrue(orderCard.isDisplayed());
-
-        // Ensure food item row exists and has expected food name
-        WebElement foodRow = driver.findElement(By.id("food-100"));
-        WebElement foodName = foodRow.findElement(By.className("food-name"));
-        assertEquals("Test Food", foodName.getText());
-    }
-
-    @Test
-    public void testSelectOptionsCountAndTexts() throws Exception {
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
-
-        WebElement select = driver.findElement(By.id("rating-select-100"));
-        // There should be 5 options (5,4,3,2,1)
-        int optionsCount = select.findElements(By.tagName("option")).size();
-        assertEquals(5, optionsCount);
-
-        // First option text should contain '5'
-        String firstText = select.findElements(By.tagName("option")).get(0).getText();
-        assertTrue(firstText.startsWith("5"));
-    }
-
-    @Test
-    public void testAllOptionValuesSelectable() throws Exception {
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
-
-        Select sel = new Select(driver.findElement(By.id("rating-select-100")));
-        List<WebElement> options = sel.getOptions();
-        for (WebElement opt : options) {
-            String val = opt.getAttribute("value");
-            sel.selectByValue(val);
-            assertEquals(val, sel.getFirstSelectedOption().getAttribute("value"));
-        }
-    }
-
-    @Test
-    public void testRateDisablesThenRefreshReenables() throws Exception {
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
-
-        WebElement rateBtn = driver.findElement(By.id("rate-btn-100"));
-        rateBtn.click();
-        Alert alert = driver.switchTo().alert();
-        alert.accept();
-
-        WebElement afterBtn = driver.findElement(By.id("rate-btn-100"));
-        assertTrue(afterBtn.getAttribute("disabled") != null || !afterBtn.isEnabled());
-
-        // Refresh page: mock resets, so button should be enabled again
-        driver.navigate().refresh();
-        WebElement btnAfterRefresh = driver.findElement(By.id("rate-btn-100"));
-        assertTrue(btnAfterRefresh.isEnabled());
-    }
-
-    @Test
-    public void testSecondClickDoesNotShowAlert() throws Exception {
-        File mock = new File("src/test/resources/mock-pages/orders-mock.html");
-        String url = mock.getAbsoluteFile().toURI().toString();
-        driver.get(url);
-
-        WebElement rateBtn = driver.findElement(By.id("rate-btn-100"));
-        rateBtn.click();
-        Alert alert = driver.switchTo().alert();
-        alert.accept();
-
-        // Button now disabled -- clicking should have no effect
-        WebElement afterBtn = driver.findElement(By.id("rate-btn-100"));
-        try {
-            afterBtn.click();
-        } catch (Exception ignored) {
-            // clicking a disabled button may throw; ignore
-        }
-
-        // Ensure no alert is present
-        boolean alertPresent = true;
-        try {
-            driver.switchTo().alert();
-        } catch (NoAlertPresentException ex) {
-            alertPresent = false;
-        }
-        assertTrue(!alertPresent);
+        waitFor().until( d -> text( d.findElement( card( PLACED ) ) ).contains( "Wait for delivery" ) );
+        assertTrue( order.findElements( By.tagName( "select" ) ).isEmpty(), "no rating picker before delivery" );
+        assertTrue( order.findElements( By.xpath( ".//button[normalize-space(.)='Rate']" ) ).isEmpty(),
+                "no Rate button before delivery" );
     }
 }

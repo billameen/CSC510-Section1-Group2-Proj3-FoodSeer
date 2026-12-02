@@ -38,8 +38,9 @@ public class FitnessDataServiceImpl implements FitnessDataService {
     // logs a write failure in generateFitnessDataIfMissing without failing the caller's flow
     private static final Logger logger = LoggerFactory.getLogger(FitnessDataServiceImpl.class);
 
-    // directory fitness files live in; defaults to "fitness-data" if not overridden in application.properties
-    @Value("${app.fitness-data-dir:fitness-data}")
+    // directory fitness files live in; defaults to ~/.foodseer/fitness-data, outside the repo,
+    // so the app and its tests never write into the working tree (APP_FITNESS_DATA_DIR overrides it)
+    @Value("${app.fitness-data-dir:${user.home}/.foodseer/fitness-data}")
     private String fitnessDataDir;
 
     // one shared Jackson mapper instance for parsing the JSON files

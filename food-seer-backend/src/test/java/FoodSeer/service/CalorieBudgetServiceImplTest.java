@@ -185,6 +185,26 @@ class CalorieBudgetServiceImplTest {
         assertEquals(1200, budget.remainingCalories());
     }
 
+    /** A cancelled order was never eaten, so it doesn't count toward today or the history. */
+    @Test
+    void cancelledOrdersDontCountTowardCalories() {
+        final User u = user("cancel_user");
+        u.setDailyCalorieGoal(2000);
+        when(fitnessDataService.getTodaysFitnessData("cancel_user"))
+                .thenReturn(Optional.of(new FitnessData("cancel_user", "2026-10-14", 0, 0, 0)));
+        final Food food = new Food("BURGER", 5, 10, List.of());
+        food.setCalories(600);
+        final Order cancelled = new Order(5L, "changed my mind");
+        cancelled.setFoods(List.of(food));
+        cancelled.setCreatedAt(LocalDateTime.now());
+        cancelled.setStatus(FoodSeer.constant.OrderStatus.CANCELLED);
+        when(orderRepository.findByUser(u)).thenReturn(List.of(cancelled));
+
+        assertEquals(0, calorieBudgetService.getBudgetFor(u).caloriesConsumedToday());
+        assertTrue(calorieBudgetService.getConsumptionHistory(u).stream()
+                .allMatch(day -> day.caloriesConsumed() == 0));
+    }
+
     /**
      * Only orders placed today should count toward today's consumption - an
      * order from yesterday, even with real calorie data, must be excluded.
@@ -334,13 +354,14 @@ class CalorieBudgetServiceImplTest {
         final Food a = new Food("A", 1, 1, List.of());
         a.setCalories(100);
         final Food b = new Food("B", 1, 1, List.of());
-        when(foodRepository.findAll()).thenReturn(List.of(a, b));
+        when(foodRepository.findByActiveTrue()).thenReturn(List.of(a, b));
 
         final FoodRecommendationDto result = calorieBudgetService.getRecommendedFoodsFor(u);
 
         assertFalse(result.budgetApplied());
         assertEquals(2, result.foods().size());
         assertEquals(0, result.excludedForMissingCalories());
+        assertEquals(0, result.excludedForAllergens());
     }
 
     /**
@@ -363,7 +384,7 @@ class CalorieBudgetServiceImplTest {
         final Food tooMany = new Food("FEAST", 1, 1, List.of());
         tooMany.setCalories(900);
         final Food untagged = new Food("MYSTERY", 1, 1, List.of());
-        when(foodRepository.findAll()).thenReturn(List.of(fits, tooMany, untagged));
+        when(foodRepository.findByActiveTrue()).thenReturn(List.of(fits, tooMany, untagged));
 
         final FoodRecommendationDto result = calorieBudgetService.getRecommendedFoodsFor(u);
 
@@ -371,6 +392,80 @@ class CalorieBudgetServiceImplTest {
         assertEquals(1, result.foods().size());
         assertEquals("SALAD", result.foods().get(0).getFoodName());
         assertEquals(1, result.excludedForMissingCalories());
+    }
+
+    /**
+     * Milestone 1b (#19): the customer's saved allergies are applied on the
+     * server, with the same matcher as the safe menu, so plurals and groups
+     * count ("nuts" hides a PEANUTS dish).
+     */
+    @Test
+    void getRecommendedFoodsFor_dropsDishesThatMatchTheSavedAllergies() {
+        final User u = budgetOf500("nut_user");
+        u.setDietaryRestrictions("nuts");
+
+        final Food salad = new Food("SALAD", 1, 1, List.of());
+        salad.setCalories(300);
+        final Food granola = new Food("GRANOLA BAR", 1, 1, List.of("PEANUTS"));
+        granola.setCalories(200);
+        when(foodRepository.findByActiveTrue()).thenReturn(List.of(salad, granola));
+
+        final FoodRecommendationDto result = calorieBudgetService.getRecommendedFoodsFor(u);
+
+        assertEquals(List.of("SALAD"), result.foods().stream().map(f -> f.getFoodName()).toList());
+        assertEquals(1, result.excludedForAllergens());
+    }
+
+    /** Allergies still apply when there is no budget to filter by. */
+    @Test
+    void getRecommendedFoodsFor_budgetNotComputable_stillDropsUnsafeDishes() {
+        final User u = user("vegan_no_goal");
+        u.setDietaryRestrictions("vegan");
+        when(fitnessDataService.getTodaysFitnessData("vegan_no_goal")).thenReturn(Optional.empty());
+        when(orderRepository.findByUser(u)).thenReturn(List.of());
+        when(mealLogRepository.findByUserAndLogDate(eq(u), any(LocalDate.class))).thenReturn(List.of());
+
+        final Food tofu = new Food("TOFU BOWL", 1, 1, List.of("SOY"));
+        final Food omelet = new Food("OMELET", 1, 1, List.of("EGGS", "MILK"));
+        final Food burger = new Food("BURGER", 1, 1, List.of("MEAT", "BEEF"));
+        when(foodRepository.findByActiveTrue()).thenReturn(List.of(tofu, omelet, burger));
+
+        final FoodRecommendationDto result = calorieBudgetService.getRecommendedFoodsFor(u);
+
+        assertFalse(result.budgetApplied());
+        assertEquals(List.of("TOFU BOWL"), result.foods().stream().map(f -> f.getFoodName()).toList());
+        assertEquals(2, result.excludedForAllergens());
+    }
+
+    /**
+     * A dish that is unsafe and has no calorie value is counted once, as an
+     * allergen, so the page's two counts never double up.
+     */
+    @Test
+    void getRecommendedFoodsFor_anUnsafeDishWithNoCaloriesIsCountedOnceAsAnAllergen() {
+        final User u = budgetOf500("milk_user");
+        u.setDietaryRestrictions("lactose intolerant");
+
+        final Food milkshake = new Food("MILKSHAKE", 1, 1, List.of("MILK"));
+        final Food mystery = new Food("MYSTERY", 1, 1, List.of());
+        when(foodRepository.findByActiveTrue()).thenReturn(List.of(milkshake, mystery));
+
+        final FoodRecommendationDto result = calorieBudgetService.getRecommendedFoodsFor(u);
+
+        assertEquals(1, result.excludedForAllergens());
+        assertEquals(1, result.excludedForMissingCalories());
+        assertTrue(result.foods().isEmpty());
+    }
+
+    /** A user with a goal of 500, nothing burned and nothing eaten: 500 calories remain. */
+    private User budgetOf500(final String username) {
+        final User u = user(username);
+        u.setDailyCalorieGoal(500);
+        when(fitnessDataService.getTodaysFitnessData(username))
+                .thenReturn(Optional.of(new FitnessData(username, "2026-10-14", 0, 0, 0)));
+        when(orderRepository.findByUser(u)).thenReturn(List.of());
+        when(mealLogRepository.findByUserAndLogDate(eq(u), any(LocalDate.class))).thenReturn(List.of());
+        return u;
     }
 
     /**
