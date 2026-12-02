@@ -9,7 +9,9 @@ const LABELS = {
 // at the top. Clicking one opens Allergy Incidents.
 const IncidentTicker = ({ incidents, onOpen }) => (
   <section className="cc-panel cc-incidents" aria-label="Incidents">
-    <h2>⚠️ Incidents <span className="cc-count">{incidents.length}</span></h2>
+    <h2>
+      ⚠️ Incidents <span className="cc-count">{incidents.length}</span>
+    </h2>
     {incidents.length === 0 ? (
       <p className="cc-empty">No open incidents.</p>
     ) : (
@@ -19,7 +21,9 @@ const IncidentTicker = ({ incidents, onOpen }) => (
             <button type="button" onClick={onOpen} data-testid={`incident-${incident.id}`}>
               <strong>{incident.allergen}</strong>
               <span>{LABELS[incident.status] || incident.status}</span>
-              {incident.exposedOrderCount != null && <span>{incident.exposedOrderCount} orders exposed</span>}
+              {incident.exposedOrderCount != null && (
+                <span>{incident.exposedOrderCount} orders exposed</span>
+              )}
             </button>
           </li>
         ))}

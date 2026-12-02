@@ -79,7 +79,7 @@ export class LiveConnection {
 
     const resume = this.lastEventId ? `&lastEventId=${this.lastEventId}` : '';
     const source = new this.EventSourceImpl(
-      `${this.baseUrl}/api/stream?ticket=${encodeURIComponent(ticket)}${resume}`
+      `${this.baseUrl}/api/stream?ticket=${encodeURIComponent(ticket)}${resume}`,
     );
     this.source = source;
 

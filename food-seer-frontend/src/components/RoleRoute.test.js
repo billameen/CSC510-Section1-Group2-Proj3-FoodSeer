@@ -10,19 +10,24 @@ jest.mock('../services/api', () => ({
   isAuthenticated: jest.fn(),
 }));
 
-const renderAt = () => render(
-  <MemoryRouter initialEntries={['/users']}>
-    <Routes>
-      <Route path="/" element={<div>Login page</div>} />
-      <Route path="/preferences" element={<div>Customer home</div>} />
-      <Route path="/order-management" element={<div>Staff home</div>} />
-      <Route
-        path="/users"
-        element={<RoleRoute roles={['ROLE_ADMIN']}><div>User management</div></RoleRoute>}
-      />
-    </Routes>
-  </MemoryRouter>
-);
+const renderAt = () =>
+  render(
+    <MemoryRouter initialEntries={['/users']}>
+      <Routes>
+        <Route path="/" element={<div>Login page</div>} />
+        <Route path="/preferences" element={<div>Customer home</div>} />
+        <Route path="/order-management" element={<div>Staff home</div>} />
+        <Route
+          path="/users"
+          element={
+            <RoleRoute roles={['ROLE_ADMIN']}>
+              <div>User management</div>
+            </RoleRoute>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
 
 describe('RoleRoute', () => {
   beforeEach(() => {

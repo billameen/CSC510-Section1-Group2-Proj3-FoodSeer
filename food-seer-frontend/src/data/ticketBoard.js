@@ -25,7 +25,12 @@ export const boardReducer = (state, action) => {
           baseAgeMs: t.ageSeconds * 1000,
           fetchedAt: action.at,
           // Keep the move counter so a refetch doesn't replay the slide-in.
-          moves: previous && previous.status === t.status ? previous.moves : (previous ? previous.moves + 1 : 0),
+          moves:
+            previous && previous.status === t.status
+              ? previous.moves
+              : previous
+                ? previous.moves + 1
+                : 0,
           leaving: false,
         };
       });
@@ -42,7 +47,10 @@ export const boardReducer = (state, action) => {
       if (event === 'DELIVERED' || event === 'CANCELLED') {
         return {
           ...state,
-          tickets: { ...state.tickets, [orderId]: { ...ticket, leaving: event === 'DELIVERED' ? 'delivered' : 'cancelled' } },
+          tickets: {
+            ...state.tickets,
+            [orderId]: { ...ticket, leaving: event === 'DELIVERED' ? 'delivered' : 'cancelled' },
+          },
         };
       }
       const status = STATUS_FOR_EVENT[event];
@@ -51,7 +59,12 @@ export const boardReducer = (state, action) => {
         ...state,
         tickets: {
           ...state.tickets,
-          [orderId]: { ...ticket, status, driverUsername: driverUsername ?? ticket.driverUsername, moves: ticket.moves + 1 },
+          [orderId]: {
+            ...ticket,
+            status,
+            driverUsername: driverUsername ?? ticket.driverUsername,
+            moves: ticket.moves + 1,
+          },
         },
       };
     }

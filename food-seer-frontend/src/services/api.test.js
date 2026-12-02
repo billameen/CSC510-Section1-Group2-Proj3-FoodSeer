@@ -73,20 +73,28 @@ describe('request()', () => {
   test('uses the backend message from message, error or plain text', async () => {
     localStorage.setItem('token', 'abc');
     fetch.mockResolvedValueOnce(jsonResponse(403, { message: 'Access Denied' }));
-    await expect(request('/api/orders')).rejects.toMatchObject({ message: 'Access Denied', status: 403 });
+    await expect(request('/api/orders')).rejects.toMatchObject({
+      message: 'Access Denied',
+      status: 403,
+    });
 
     fetch.mockResolvedValueOnce(jsonResponse(400, { error: 'Email already in use' }));
-    await expect(request('/auth/register', { auth: false })).rejects.toThrow('Email already in use');
+    await expect(request('/auth/register', { auth: false })).rejects.toThrow(
+      'Email already in use',
+    );
 
     fetch.mockResolvedValueOnce(textResponse(409, 'Food is part of an unfulfilled order'));
-    await expect(request('/api/foods/1', { method: 'DELETE' })).rejects.toThrow('Food is part of an unfulfilled order');
+    await expect(request('/api/foods/1', { method: 'DELETE' })).rejects.toThrow(
+      'Food is part of an unfulfilled order',
+    );
   });
 
   test('falls back when the error body is empty', async () => {
     fetch.mockResolvedValue(textResponse(500, ''));
 
-    await expect(request('/api/foods', { fallbackError: 'Failed to fetch foods' }))
-      .rejects.toThrow('Failed to fetch foods');
+    await expect(request('/api/foods', { fallbackError: 'Failed to fetch foods' })).rejects.toThrow(
+      'Failed to fetch foods',
+    );
   });
 
   test('returns JSON, text, or null for an empty body', async () => {
@@ -133,7 +141,10 @@ describe('request()', () => {
     localStorage.setItem('token', 'abc');
     fetch.mockResolvedValue(jsonResponse(409, { message: 'Order is already Claimed.' }));
 
-    await expect(cancelOrder(7)).rejects.toMatchObject({ status: 409, message: 'Order is already Claimed.' });
+    await expect(cancelOrder(7)).rejects.toMatchObject({
+      status: 409,
+      message: 'Order is already Claimed.',
+    });
   });
 
   test('sendChatMessage posts the message with the conversation history', async () => {
@@ -152,7 +163,9 @@ describe('request()', () => {
 
   test('sendChatMessage passes on a 503 so the page can say the assistant is down', async () => {
     localStorage.setItem('token', 'abc');
-    fetch.mockResolvedValue(jsonResponse(503, { message: 'The food assistant is unavailable right now.' }));
+    fetch.mockResolvedValue(
+      jsonResponse(503, { message: 'The food assistant is unavailable right now.' }),
+    );
 
     await expect(sendChatMessage('hi')).rejects.toMatchObject({
       status: 503,

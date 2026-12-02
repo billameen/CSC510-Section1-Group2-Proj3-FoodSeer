@@ -23,11 +23,12 @@ const order = (id, status) => ({
   ratedFoodIds: [],
 });
 
-const renderPage = () => render(
-  <MemoryRouter>
-    <Orders />
-  </MemoryRouter>
-);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <Orders />
+    </MemoryRouter>,
+  );
 
 describe('Orders', () => {
   beforeEach(() => {

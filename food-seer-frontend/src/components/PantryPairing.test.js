@@ -8,9 +8,13 @@ jest.mock('../services/api', () => ({
   checkRecipeSafety: jest.fn(),
 }));
 
-const cartWith = (...names) => Object.fromEntries(names.map((foodName, index) => [
-  index + 1, { food: { id: index + 1, foodName, price: 10 }, quantity: 1 },
-]));
+const cartWith = (...names) =>
+  Object.fromEntries(
+    names.map((foodName, index) => [
+      index + 1,
+      { food: { id: index + 1, foodName, price: 10 }, quantity: 1 },
+    ]),
+  );
 
 describe('PantryPairing', () => {
   beforeEach(() => {
@@ -46,7 +50,9 @@ describe('PantryPairing', () => {
 
     render(<PantryPairing cart={cartWith('CHICKEN WRAP')} />);
 
-    expect(await screen.findByText(/couldn't check these pairings against your allergies/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/couldn't check these pairings against your allergies/),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Creamy Honey Mustard')).not.toBeInTheDocument();
   });
 

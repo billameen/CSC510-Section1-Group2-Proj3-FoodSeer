@@ -27,11 +27,12 @@ jest.mock('react-router-dom', () => ({
 const STEAK = { id: 4, foodName: 'STEAK', price: 25, calories: 700, allergies: ['MEAT', 'BEEF'] };
 const SALAD = { id: 1, foodName: 'GARDEN SALAD', price: 8, calories: 250, allergies: [] };
 
-const renderPage = () => render(
-  <MemoryRouter>
-    <Chatbot />
-  </MemoryRouter>
-);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <Chatbot />
+    </MemoryRouter>,
+  );
 
 const ask = async (text) => {
   await userEvent.type(screen.getByPlaceholderText("Tell me what you're craving..."), text);
@@ -51,7 +52,11 @@ describe('Chatbot', () => {
   });
 
   test('a reply that mentions steak shows no TEA card', async () => {
-    sendChatMessage.mockResolvedValue({ message: 'I recommend the steak tonight!', foods: [], notice: null });
+    sendChatMessage.mockResolvedValue({
+      message: 'I recommend the steak tonight!',
+      foods: [],
+      notice: null,
+    });
     renderPage();
     await screen.findByText("Hi! I'm FoodSeer. Tell me what you're craving.");
 
@@ -63,7 +68,11 @@ describe('Chatbot', () => {
   });
 
   test('a reply that mentions pineapple shows no APPLE card', async () => {
-    sendChatMessage.mockResolvedValue({ message: 'Pineapple is not on the menu, sorry.', foods: [], notice: null });
+    sendChatMessage.mockResolvedValue({
+      message: 'Pineapple is not on the menu, sorry.',
+      foods: [],
+      notice: null,
+    });
     renderPage();
     await screen.findByText(/I'm FoodSeer/);
 
@@ -74,7 +83,11 @@ describe('Chatbot', () => {
   });
 
   test('cards come from the response foods and the reply text is still shown', async () => {
-    sendChatMessage.mockResolvedValue({ message: 'Both are good picks.', foods: [STEAK, SALAD], notice: null });
+    sendChatMessage.mockResolvedValue({
+      message: 'Both are good picks.',
+      foods: [STEAK, SALAD],
+      notice: null,
+    });
     renderPage();
     await screen.findByText(/I'm FoodSeer/);
 
@@ -101,8 +114,11 @@ describe('Chatbot', () => {
 
     await ask('cookies please');
 
-    expect(await screen.findByText('I left out 1 suggestion that contains something on your allergy list.'))
-      .toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'I left out 1 suggestion that contains something on your allergy list.',
+      ),
+    ).toBeInTheDocument();
   });
 
   test('names the dishes hidden for the allergies under the reply', async () => {
@@ -117,7 +133,9 @@ describe('Chatbot', () => {
 
     await ask('something sweet');
 
-    expect(await screen.findByText('Hidden for your allergies: Cookies and Granola Bar')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Hidden for your allergies: Cookies and Granola Bar'),
+    ).toBeInTheDocument();
   });
 
   test('explains when the dish asked for is ruled out by the allergies', async () => {
@@ -133,13 +151,23 @@ describe('Chatbot', () => {
 
     await ask('i want sushi');
 
-    expect(await screen.findByText('Sushi Roll contains fish, which is on your allergy list, so I left it out.'))
-      .toBeInTheDocument();
-    expect(screen.getByText('Here are some safe options from the menu instead.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Sushi Roll contains fish, which is on your allergy list, so I left it out.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Here are some safe options from the menu instead.'),
+    ).toBeInTheDocument();
   });
 
   test('no hidden line when nothing was hidden', async () => {
-    sendChatMessage.mockResolvedValue({ message: 'Try the salad.', foods: [SALAD], notice: null, hiddenForAllergies: [] });
+    sendChatMessage.mockResolvedValue({
+      message: 'Try the salad.',
+      foods: [SALAD],
+      notice: null,
+      hiddenForAllergies: [],
+    });
     renderPage();
     await screen.findByText(/I'm FoodSeer/);
 
@@ -152,7 +180,9 @@ describe('Chatbot', () => {
   test('a long hidden list is shortened', () => {
     expect(hiddenDishesText(['COOKIES'])).toBe('Cookies');
     expect(hiddenDishesText(['A', 'B', 'C', 'D', 'E', 'F'])).toBe('A, B, C, D and 2 more');
-    expect(hiddenDishesText(['CHOCOLATE CAKE', 'ICE CREAM', 'PIZZA SLICE'])).toBe('Chocolate Cake, Ice Cream and Pizza Slice');
+    expect(hiddenDishesText(['CHOCOLATE CAKE', 'ICE CREAM', 'PIZZA SLICE'])).toBe(
+      'Chocolate Cake, Ice Cream and Pizza Slice',
+    );
   });
 
   test('a follow-up question sends the earlier turns as history', async () => {
@@ -189,13 +219,21 @@ describe('Chatbot', () => {
   });
 
   test('restores a saved conversation and drops the old saved format', async () => {
-    localStorage.setItem('chatbotState_7', JSON.stringify({
-      messages: [{ role: 'system', content: 'recommendation-card', food: { foodName: 'TEA', price: 2 } }],
-    }));
-    localStorage.setItem('chatbotState_v2_7', JSON.stringify({
-      version: 2,
-      messages: [{ role: 'assistant', content: 'Welcome back.', foods: [SALAD], notice: null }],
-    }));
+    localStorage.setItem(
+      'chatbotState_7',
+      JSON.stringify({
+        messages: [
+          { role: 'system', content: 'recommendation-card', food: { foodName: 'TEA', price: 2 } },
+        ],
+      }),
+    );
+    localStorage.setItem(
+      'chatbotState_v2_7',
+      JSON.stringify({
+        version: 2,
+        messages: [{ role: 'assistant', content: 'Welcome back.', foods: [SALAD], notice: null }],
+      }),
+    );
 
     renderPage();
 
@@ -216,9 +254,14 @@ describe('Chatbot', () => {
     await waitFor(() => {
       const saved = JSON.parse(localStorage.getItem('chatbotState_v2_7'));
       expect(saved.version).toBe(2);
-      expect(saved.messages[saved.messages.length - 1]).toEqual(
-        { role: 'assistant', content: 'Salad!', foods: [SALAD], notice: null, hiddenForAllergies: [], allergyNote: null }
-      );
+      expect(saved.messages[saved.messages.length - 1]).toEqual({
+        role: 'assistant',
+        content: 'Salad!',
+        foods: [SALAD],
+        notice: null,
+        hiddenForAllergies: [],
+        allergyNote: null,
+      });
     });
   });
 });
@@ -240,7 +283,7 @@ describe('Chatbot errors and loading', () => {
 
   test('a 503 says the assistant is unavailable instead of showing the raw error', async () => {
     sendChatMessage.mockRejectedValue(
-      httpError(503, "The food assistant's model (qwen2.5:1.5b) is not installed on the server.")
+      httpError(503, "The food assistant's model (qwen2.5:1.5b) is not installed on the server."),
     );
     renderPage();
     await screen.findByText(/I'm FoodSeer/);
@@ -280,14 +323,17 @@ describe('Chatbot errors and loading', () => {
   });
 
   test('a 400 shows the backend reason', async () => {
-    sendChatMessage.mockRejectedValue(httpError(400, 'Messages to the assistant can be at most 1000 characters.'));
+    sendChatMessage.mockRejectedValue(
+      httpError(400, 'Messages to the assistant can be at most 1000 characters.'),
+    );
     renderPage();
     await screen.findByText(/I'm FoodSeer/);
 
     await ask('x');
 
-    expect(await screen.findByText('Messages to the assistant can be at most 1000 characters.'))
-      .toBeInTheDocument();
+    expect(
+      await screen.findByText('Messages to the assistant can be at most 1000 characters.'),
+    ).toBeInTheDocument();
   });
 
   test('any other error gets a generic message', async () => {
@@ -306,7 +352,9 @@ describe('Chatbot errors and loading', () => {
     await screen.findByText(/I'm FoodSeer/);
     jest.useFakeTimers();
 
-    fireEvent.change(screen.getByPlaceholderText("Tell me what you're craving..."), { target: { value: 'hi' } });
+    fireEvent.change(screen.getByPlaceholderText("Tell me what you're craving..."), {
+      target: { value: 'hi' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(screen.getByLabelText('The assistant is typing')).toBeInTheDocument();
@@ -323,12 +371,14 @@ describe('Chatbot errors and loading', () => {
 
 describe('historyFor', () => {
   test('keeps user and assistant text and skips errors', () => {
-    expect(historyFor([
-      { role: 'assistant', content: 'Hi' },
-      { role: 'user', content: 'pizza' },
-      { role: 'assistant', content: 'Sorry, something went wrong.', error: true },
-      { role: 'assistant', content: 'Pizza it is.', foods: [STEAK], notice: 'x' },
-    ])).toEqual([
+    expect(
+      historyFor([
+        { role: 'assistant', content: 'Hi' },
+        { role: 'user', content: 'pizza' },
+        { role: 'assistant', content: 'Sorry, something went wrong.', error: true },
+        { role: 'assistant', content: 'Pizza it is.', foods: [STEAK], notice: 'x' },
+      ]),
+    ).toEqual([
       { role: 'assistant', content: 'Hi' },
       { role: 'user', content: 'pizza' },
       { role: 'assistant', content: 'Pizza it is.' },

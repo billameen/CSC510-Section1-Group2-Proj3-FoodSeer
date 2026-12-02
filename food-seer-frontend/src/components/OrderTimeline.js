@@ -15,7 +15,12 @@ const formatTime = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    : date.toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
 };
 
 const who = (event) => {
@@ -47,7 +52,12 @@ const OrderTimeline = ({ orderId, status }) => {
 
   return (
     <div className="order-timeline">
-      <button type="button" className="timeline-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button
+        type="button"
+        className="timeline-toggle"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
         {open ? 'Hide timeline' : 'Show timeline'}
       </button>
       {open && error && <p className="timeline-error">{error}</p>}
@@ -58,7 +68,9 @@ const OrderTimeline = ({ orderId, status }) => {
             <li key={event.id} className={`timeline-item ${event.type.toLowerCase()}`}>
               <span className="timeline-when">{formatTime(event.occurredAt)}</span>
               <span className="timeline-what">
-                {event.type === 'ALLERGY_ACKNOWLEDGED' ? event.detail : WHAT[event.type] || event.type}
+                {event.type === 'ALLERGY_ACKNOWLEDGED'
+                  ? event.detail
+                  : WHAT[event.type] || event.type}
                 {event.type !== 'IMPORTED' && who(event)}
               </span>
             </li>

@@ -12,7 +12,7 @@ const sourceFiles = (dir) =>
 
 test('no source file calls window.location.reload', () => {
   const offenders = sourceFiles(path.join(__dirname, '..')).filter((file) =>
-    /location\.reload\s*\(/.test(fs.readFileSync(file, 'utf8'))
+    /location\.reload\s*\(/.test(fs.readFileSync(file, 'utf8')),
   );
 
   expect(offenders).toEqual([]);

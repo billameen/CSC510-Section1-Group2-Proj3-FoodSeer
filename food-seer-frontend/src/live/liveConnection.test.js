@@ -17,7 +17,9 @@ class FakeEventSource {
   }
 
   emit(type, { id, data = {} } = {}) {
-    (this.listeners[type] || []).forEach((l) => l({ lastEventId: id ? String(id) : '', data: JSON.stringify(data) }));
+    (this.listeners[type] || []).forEach((l) =>
+      l({ lastEventId: id ? String(id) : '', data: JSON.stringify(data) }),
+    );
   }
 
   fail() {
@@ -113,7 +115,7 @@ describe('LiveConnection', () => {
     second.emit('order.event', { id: 7, data: { orderId: 1 } });
     second.emit('order.event', { id: 8, data: { orderId: 2 } });
 
-    expect(events.map((e) => e.type === 'order.event' ? e.id : e.type)).toEqual([7, 'resync', 8]);
+    expect(events.map((e) => (e.type === 'order.event' ? e.id : e.type))).toEqual([7, 'resync', 8]);
     expect(statuses[statuses.length - 1]).toBe('live');
   });
 

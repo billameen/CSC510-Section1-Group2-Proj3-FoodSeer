@@ -61,8 +61,11 @@ const Recommendations = () => {
   const renderStars = (rating) => {
     return (
       <span style={{ marginRight: '5px' }}>
-        {[1, 2, 3, 4, 5].map(star => (
-          <span key={star} style={{ color: rating >= star ? '#f1c40f' : '#e0e0e0', fontSize: '1rem' }}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span
+            key={star}
+            style={{ color: rating >= star ? '#f1c40f' : '#e0e0e0', fontSize: '1rem' }}
+          >
             ★
           </span>
         ))}
@@ -103,21 +106,14 @@ const Recommendations = () => {
         <div className="preferences-summary">
           <div className="preference-item">
             <span className="preference-label">💰 Budget:</span>
-            <span className="preference-value">
-              {user?.costPreference || 'Not set'}
-            </span>
+            <span className="preference-value">{user?.costPreference || 'Not set'}</span>
           </div>
           <div className="preference-item">
             <span className="preference-label">🥗 Dietary Restrictions:</span>
-            <span className="preference-value">
-              {user?.dietaryRestrictions || 'None'}
-            </span>
+            <span className="preference-value">{user?.dietaryRestrictions || 'None'}</span>
           </div>
         </div>
-        <button 
-          className="update-preferences-button"
-          onClick={handleUpdatePreferences}
-        >
+        <button className="update-preferences-button" onClick={handleUpdatePreferences}>
           Update Preferences
         </button>
       </div>
@@ -135,26 +131,42 @@ const Recommendations = () => {
               <div key={food.id} className="recommendation-card">
                 <div className="recommendation-icon">🍽️</div>
                 <h3>{food.foodName}</h3>
-                
+
                 {/* --- RATING DISPLAY --- */}
                 <div className="food-rating" style={{ margin: '8px 0', fontSize: '0.9rem' }}>
-                    {food.rating > 0 ? (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
-                            {renderStars(food.rating)}
-                            <strong style={{ color: '#333' }}>{food.rating.toFixed(1)}</strong>
-                            <span style={{ color: '#777', fontSize: '0.9em' }}>({food.numberOfRatings})</span>
-                        </div>
-                    ) : (
-                        <span style={{ color: '#999', fontStyle: 'italic' }}>No ratings yet</span>
-                    )}
+                  {food.rating > 0 ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                      }}
+                    >
+                      {renderStars(food.rating)}
+                      <strong style={{ color: '#333' }}>{food.rating.toFixed(1)}</strong>
+                      <span style={{ color: '#777', fontSize: '0.9em' }}>
+                        ({food.numberOfRatings})
+                      </span>
+                    </div>
+                  ) : (
+                    <span style={{ color: '#999', fontStyle: 'italic' }}>No ratings yet</span>
+                  )}
                 </div>
                 {/* ---------------------- */}
 
                 <div className="food-details">
-                  <p><strong>Price:</strong> ${food.price}</p>
-                  <p><strong>Available:</strong> {food.amount > 0 ? `${food.amount} units` : 'Out of stock'}</p>
+                  <p>
+                    <strong>Price:</strong> ${food.price}
+                  </p>
+                  <p>
+                    <strong>Available:</strong>{' '}
+                    {food.amount > 0 ? `${food.amount} units` : 'Out of stock'}
+                  </p>
                   {food.allergies && food.allergies.length > 0 && (
-                    <p><strong>Allergies:</strong> {food.allergies.join(', ')}</p>
+                    <p>
+                      <strong>Allergies:</strong> {food.allergies.join(', ')}
+                    </p>
                   )}
                 </div>
                 <div className="recommendation-match">
@@ -167,8 +179,13 @@ const Recommendations = () => {
       </div>
 
       <div className="recommendations-footer">
-        <p>Recommendations are based on your cost preference ({user?.costPreference || 'not set'}) and dietary restrictions ({user?.dietaryRestrictions || 'none'}).</p>
-        <p>Showing {shownFoods.length} of {menu?.menuSize ?? 0} dishes on the menu.</p>
+        <p>
+          Recommendations are based on your cost preference ({user?.costPreference || 'not set'})
+          and dietary restrictions ({user?.dietaryRestrictions || 'none'}).
+        </p>
+        <p>
+          Showing {shownFoods.length} of {menu?.menuSize ?? 0} dishes on the menu.
+        </p>
         {hidden && <p className="hidden-summary">Hidden: {hidden}.</p>}
       </div>
     </div>

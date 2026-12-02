@@ -36,9 +36,7 @@ const AppLayout = ({ children }) => {
   return (
     <div className="app-layout">
       <Navigation />
-      <div className="app-content">
-        {children}
-      </div>
+      <div className="app-content">{children}</div>
     </div>
   );
 };
@@ -48,187 +46,187 @@ function App() {
     <Router>
       {/* One live-update stream per tab, shared by every page (M6). */}
       <LiveUpdatesProvider>
-      <div className="App">
-        <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<Login />} />
-          {/* request() in services/api.js sends an expired session here */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          
-          {/* Protected routes with navigation */}
-          <Route 
-            path="/preferences" 
-            element={
-              <ProtectedRoute>
-                <Preferences />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/chatbot" 
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <Chatbot />
-                </AppLayout>
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/quiz" 
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <Quiz />
-                </AppLayout>
-              </ProtectedRoute>
-            } 
-          />
-          <Route
-            path="/recommendations"
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <Recommendations />
-                </AppLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/personal-diet"
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <PersonalDiet />
-                </AppLayout>
-              </ProtectedRoute>
-            }
-          />
-          {/* Weekly meal planner (Milestone 7): customers only, linked from Personal Diet */}
-          <Route
-            path="/meal-planner"
-            element={
-              <RoleRoute roles={['ROLE_CUSTOMER']}>
-                <AppLayout>
-                  <MealPlanner />
-                </AppLayout>
-              </RoleRoute>
-            }
-          />
-          {/* Calorie history: per-day consumption, linked from Personal Diet's "History" button */}
-          <Route
-            path="/calorie-history"
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <CalorieHistory />
-                </AppLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/inventory-dashboard"
-            element={
-              <RoleRoute roles={['ROLE_ADMIN']}>
-                <AppLayout>
-                  <Dashboard />
-                </AppLayout>
-              </RoleRoute>
-            }
-          />
-          
-          <Route 
-            path="/inventory" 
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <Inventory />
-                </AppLayout>
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/create-order" 
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <CreateOrder />
-                </AppLayout>
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/orders" 
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <Orders />
-                </AppLayout>
-              </ProtectedRoute>
-            } 
-          />
-          {/* Admin-only Order report (the static dashboard) */}
-          <Route
-          path="/order-dashboard"
-          element={
-            <RoleRoute roles={['ROLE_ADMIN']}>
-              <AppLayout>
-                <Dashboard type="orders" />
-              </AppLayout>
-            </RoleRoute>
-          }
-          />
+        <div className="App">
+          <Routes>
+            {/* Public routes */}
+            <Route path="/" element={<Login />} />
+            {/* request() in services/api.js sends an expired session here */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
 
-          {/* Staff & Admin routes */}
-          {/* Kitchen Command Center (M8): live wall-screen board */}
-          <Route
-            path="/command-center"
-            element={
-              <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
-                <AppLayout>
-                  <CommandCenter />
-                </AppLayout>
-              </RoleRoute>
-            }
-          />
-          <Route 
-            path="/order-management" 
-            element={
-              <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
-                <AppLayout>
-                  <OrderManagement />
-                </AppLayout>
-              </RoleRoute>
-            } 
-          />
-          <Route 
-            path="/inventory-management" 
-            element={
-              <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
-                <AppLayout>
-                  <InventoryManagement />
-                </AppLayout>
-              </RoleRoute>
-            } 
-          />
-          
-          {/* Admin-only routes */}
-          <Route 
-            path="/users" 
-            element={
-              <RoleRoute roles={['ROLE_ADMIN']}>
-                <AppLayout>
-                  <UserManagement />
-                </AppLayout>
-              </RoleRoute>
-            } 
-          />
+            {/* Protected routes with navigation */}
+            <Route
+              path="/preferences"
+              element={
+                <ProtectedRoute>
+                  <Preferences />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chatbot"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Chatbot />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/quiz"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Quiz />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/recommendations"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Recommendations />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/personal-diet"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <PersonalDiet />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Weekly meal planner (Milestone 7): customers only, linked from Personal Diet */}
+            <Route
+              path="/meal-planner"
+              element={
+                <RoleRoute roles={['ROLE_CUSTOMER']}>
+                  <AppLayout>
+                    <MealPlanner />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
+            {/* Calorie history: per-day consumption, linked from Personal Diet's "History" button */}
+            <Route
+              path="/calorie-history"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <CalorieHistory />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inventory-dashboard"
+              element={
+                <RoleRoute roles={['ROLE_ADMIN']}>
+                  <AppLayout>
+                    <Dashboard />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
 
-          <Route
-            path="/driver-dashboard"
-            element={
-              <RoleRoute roles={['ROLE_DRIVER']}>
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Inventory />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/create-order"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <CreateOrder />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/orders"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Orders />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Admin-only Order report (the static dashboard) */}
+            <Route
+              path="/order-dashboard"
+              element={
+                <RoleRoute roles={['ROLE_ADMIN']}>
+                  <AppLayout>
+                    <Dashboard type="orders" />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
+
+            {/* Staff & Admin routes */}
+            {/* Kitchen Command Center (M8): live wall-screen board */}
+            <Route
+              path="/command-center"
+              element={
+                <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
+                  <AppLayout>
+                    <CommandCenter />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/order-management"
+              element={
+                <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
+                  <AppLayout>
+                    <OrderManagement />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/inventory-management"
+              element={
+                <RoleRoute roles={['ROLE_STAFF', 'ROLE_ADMIN']}>
+                  <AppLayout>
+                    <InventoryManagement />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
+
+            {/* Admin-only routes */}
+            <Route
+              path="/users"
+              element={
+                <RoleRoute roles={['ROLE_ADMIN']}>
+                  <AppLayout>
+                    <UserManagement />
+                  </AppLayout>
+                </RoleRoute>
+              }
+            />
+
+            <Route
+              path="/driver-dashboard"
+              element={
+                <RoleRoute roles={['ROLE_DRIVER']}>
                   <AppLayout>
                     <DriverDashboard />
                   </AppLayout>
@@ -236,32 +234,32 @@ function App() {
               }
             />
 
-          {/* Allergy trace-back: staff incident page and customer notices */}
-          <Route
-            path="/allergy-incidents"
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <AllergyIncidents />
-                </AppLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/notices"
-            element={
-              <ProtectedRoute>
-                <AppLayout>
-                  <SafetyNotices />
-                </AppLayout>
-              </ProtectedRoute>
-            }
-          />
+            {/* Allergy trace-back: staff incident page and customer notices */}
+            <Route
+              path="/allergy-incidents"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <AllergyIncidents />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/notices"
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <SafetyNotices />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Catch all - redirect to login */}
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
-      </div>
+            {/* Catch all - redirect to login */}
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </div>
       </LiveUpdatesProvider>
     </Router>
   );

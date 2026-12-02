@@ -24,12 +24,19 @@ const WINDOWS = [
   { value: '7d', label: '7 days', suffix: '· 7 days' },
 ];
 
-const DEFAULT_CONFIG = { targetMinutes: 45, lowStockThreshold: 10, ticketAmberMinutes: 10, ticketRedMinutes: 20, boardColumnCap: 5 };
+const DEFAULT_CONFIG = {
+  targetMinutes: 45,
+  lowStockThreshold: 10,
+  ticketAmberMinutes: 10,
+  ticketRedMinutes: 20,
+  boardColumnCap: 5,
+};
 
 const percent = (value) => (value === null || value === undefined ? '—' : `${value}%`);
 const money = (value) =>
   `$${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-const dayLabel = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+const dayLabel = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
 
 const CommandCenter = () => {
   const navigate = useNavigate();
@@ -121,9 +128,10 @@ const CommandCenter = () => {
     } else if (event.type === 'stock.low') {
       const { foodId, foodName, amount, threshold } = event.data || {};
       setStock((items) =>
-        [...items.filter((i) => i.foodId !== foodId), { foodId, name: foodName, amount, threshold }].sort(
-          (a, b) => a.amount - b.amount || a.name.localeCompare(b.name)
-        )
+        [
+          ...items.filter((i) => i.foodId !== foodId),
+          { foodId, name: foodName, amount, threshold },
+        ].sort((a, b) => a.amount - b.amount || a.name.localeCompare(b.name)),
       );
       setFlashing((s) => new Set(s).add(foodId));
       later(
@@ -133,14 +141,23 @@ const CommandCenter = () => {
             next.delete(foodId);
             return next;
           }),
-        FLASH_MS
+        FLASH_MS,
       );
     } else if (event.type === 'incident.reported') {
       const d = event.data || {};
       setIncidents((list) =>
         list.some((i) => i.id === d.incidentId)
           ? list
-          : [{ id: d.incidentId, allergen: d.allergen, status: d.status, exposedOrderCount: d.exposedOrderCount, isNew: true }, ...list]
+          : [
+              {
+                id: d.incidentId,
+                allergen: d.allergen,
+                status: d.status,
+                exposedOrderCount: d.exposedOrderCount,
+                isNew: true,
+              },
+              ...list,
+            ],
       );
     } else {
       // resync after a gap, or a fallback poll: re-read everything.
@@ -172,7 +189,8 @@ const CommandCenter = () => {
   const toggleKiosk = () => {
     if (kiosk) {
       setKiosk(false);
-      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      if (document.fullscreenElement && document.exitFullscreen)
+        document.exitFullscreen().catch(() => {});
       return;
     }
     setKiosk(true);
@@ -196,7 +214,8 @@ const CommandCenter = () => {
 
   const config = summary ? summary.config : DEFAULT_CONFIG;
   const suffix = WINDOWS.find((w) => w.value === windowSel).suffix;
-  const spark = (pick) => (summary ? summary.daily.map((d) => ({ label: dayLabel(d.date), value: pick(d) })) : []);
+  const spark = (pick) =>
+    summary ? summary.daily.map((d) => ({ label: dayLabel(d.date), value: pick(d) })) : [];
   const total = summary ? summary.stages.find((s) => s.stage === 'total') : null;
 
   return (
@@ -236,18 +255,64 @@ const CommandCenter = () => {
 
       {summary ? (
         <section className="cc-kpis" aria-label="Key numbers">
-          <KpiTile label={`Orders ${suffix}`} value={summary.totals.orders} sub={`${summary.totals.open} open now`} points={spark((d) => d.orders)} format={(v) => `${v} orders`} dark={kiosk} />
-          <KpiTile label="Avg delivery" value={formatMinutes(summary.totals.avgDeliverySeconds)} sub={total && total.p90Seconds != null ? `p90 ${formatMinutes(total.p90Seconds)}` : 'placed → delivered'} points={spark((d) => (d.avgDeliverySeconds == null ? null : Math.round(d.avgDeliverySeconds / 60)))} format={(v) => `${v} min`} dark={kiosk} />
-          <KpiTile label="On time" value={percent(summary.totals.onTimePercent)} sub={`within ${config.targetMinutes} min`} points={spark((d) => d.onTimePercent)} format={(v) => `${v}%`} dark={kiosk} />
-          <KpiTile label={`Revenue ${suffix}`} value={money(summary.totals.revenue)} sub="cancelled orders excluded" points={spark((d) => Number(d.revenue))} format={(v) => money(v)} dark={kiosk} />
-          <KpiTile label="Cancel rate" value={percent(summary.totals.cancelRate)} sub={`${summary.totals.cancelled} cancelled`} points={spark((d) => d.cancelRate)} format={(v) => `${v}%`} dark={kiosk} />
+          <KpiTile
+            label={`Orders ${suffix}`}
+            value={summary.totals.orders}
+            sub={`${summary.totals.open} open now`}
+            points={spark((d) => d.orders)}
+            format={(v) => `${v} orders`}
+            dark={kiosk}
+          />
+          <KpiTile
+            label="Avg delivery"
+            value={formatMinutes(summary.totals.avgDeliverySeconds)}
+            sub={
+              total && total.p90Seconds != null
+                ? `p90 ${formatMinutes(total.p90Seconds)}`
+                : 'placed → delivered'
+            }
+            points={spark((d) =>
+              d.avgDeliverySeconds == null ? null : Math.round(d.avgDeliverySeconds / 60),
+            )}
+            format={(v) => `${v} min`}
+            dark={kiosk}
+          />
+          <KpiTile
+            label="On time"
+            value={percent(summary.totals.onTimePercent)}
+            sub={`within ${config.targetMinutes} min`}
+            points={spark((d) => d.onTimePercent)}
+            format={(v) => `${v}%`}
+            dark={kiosk}
+          />
+          <KpiTile
+            label={`Revenue ${suffix}`}
+            value={money(summary.totals.revenue)}
+            sub="cancelled orders excluded"
+            points={spark((d) => Number(d.revenue))}
+            format={(v) => money(v)}
+            dark={kiosk}
+          />
+          <KpiTile
+            label="Cancel rate"
+            value={percent(summary.totals.cancelRate)}
+            sub={`${summary.totals.cancelled} cancelled`}
+            points={spark((d) => d.cancelRate)}
+            format={(v) => `${v}%`}
+            dark={kiosk}
+          />
         </section>
       ) : (
         !error && <p className="cc-loading">Loading…</p>
       )}
 
       <div className="cc-main">
-        <TicketBoard board={board} cap={config.boardColumnCap} amberMinutes={config.ticketAmberMinutes} redMinutes={config.ticketRedMinutes} />
+        <TicketBoard
+          board={board}
+          cap={config.boardColumnCap}
+          amberMinutes={config.ticketAmberMinutes}
+          redMinutes={config.ticketRedMinutes}
+        />
         <aside className="cc-side">
           <StockPanel items={stock} threshold={config.lowStockThreshold} flashing={flashing} />
           <IncidentTicker incidents={incidents} onOpen={() => navigate('/allergy-incidents')} />

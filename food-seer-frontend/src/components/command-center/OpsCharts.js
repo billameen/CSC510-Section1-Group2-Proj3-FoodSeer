@@ -8,19 +8,28 @@ const HOURS = Array.from({ length: 24 }, (_, h) => {
   return h < 12 ? `${h}a` : `${h - 12}p`;
 });
 
-const minutes = (seconds) => (seconds === null || seconds === undefined ? null : Math.round(seconds / 6) / 10);
+const minutes = (seconds) =>
+  seconds === null || seconds === undefined ? null : Math.round(seconds / 6) / 10;
 
 const baseOptions = (theme, dark) => ({
   responsive: true,
   maintainAspectRatio: false,
   animation: false,
   plugins: {
-    legend: { position: 'top', align: 'start', labels: { color: theme.text, boxWidth: 12, boxHeight: 12, font: { size: dark ? 15 : 12 } } },
+    legend: {
+      position: 'top',
+      align: 'start',
+      labels: { color: theme.text, boxWidth: 12, boxHeight: 12, font: { size: dark ? 15 : 12 } },
+    },
     tooltip: { mode: 'index', intersect: false },
   },
   scales: {
     x: { ticks: { color: theme.text, font: { size: dark ? 14 : 12 } }, grid: { display: false } },
-    y: { beginAtZero: true, ticks: { color: theme.text, precision: 0, font: { size: dark ? 14 : 12 } }, grid: { color: theme.grid } },
+    y: {
+      beginAtZero: true,
+      ticks: { color: theme.text, precision: 0, font: { size: dark ? 14 : 12 } },
+      grid: { color: theme.grid },
+    },
   },
 });
 
@@ -61,8 +70,22 @@ const OpsCharts = ({ summary, dark }) => {
   const stageData = {
     labels: stages.map((s) => s.label),
     datasets: [
-      { label: 'Average', data: stages.map((s) => minutes(s.avgSeconds)), backgroundColor: theme.series1, borderRadius: 4, borderSkipped: 'start', barPercentage: 0.7 },
-      { label: 'p90', data: stages.map((s) => minutes(s.p90Seconds)), backgroundColor: theme.series2, borderRadius: 4, borderSkipped: 'start', barPercentage: 0.7 },
+      {
+        label: 'Average',
+        data: stages.map((s) => minutes(s.avgSeconds)),
+        backgroundColor: theme.series1,
+        borderRadius: 4,
+        borderSkipped: 'start',
+        barPercentage: 0.7,
+      },
+      {
+        label: 'p90',
+        data: stages.map((s) => minutes(s.p90Seconds)),
+        backgroundColor: theme.series2,
+        borderRadius: 4,
+        borderSkipped: 'start',
+        barPercentage: 0.7,
+      },
     ],
   };
   const stageOptions = {
@@ -70,7 +93,10 @@ const OpsCharts = ({ summary, dark }) => {
     indexAxis: 'y',
     plugins: {
       ...options.plugins,
-      tooltip: { ...options.plugins.tooltip, callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x} min` } },
+      tooltip: {
+        ...options.plugins.tooltip,
+        callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x} min` },
+      },
     },
     scales: {
       x: { ...options.scales.y, title: { display: true, text: 'minutes', color: theme.text } },
@@ -80,7 +106,16 @@ const OpsCharts = ({ summary, dark }) => {
 
   const dishes = {
     labels: summary.topDishes.map((d) => d.name),
-    datasets: [{ label: 'Units ordered', data: summary.topDishes.map((d) => d.quantity), backgroundColor: theme.series1, borderRadius: 4, borderSkipped: 'start', barPercentage: 0.7 }],
+    datasets: [
+      {
+        label: 'Units ordered',
+        data: summary.topDishes.map((d) => d.quantity),
+        backgroundColor: theme.series1,
+        borderRadius: 4,
+        borderSkipped: 'start',
+        barPercentage: 0.7,
+      },
+    ],
   };
   const dishOptions = { ...options, plugins: { ...options.plugins, legend: { display: false } } };
 
@@ -89,7 +124,10 @@ const OpsCharts = ({ summary, dark }) => {
       <div className="cc-chart">
         <h3>Orders per hour</h3>
         <div className="cc-chart-body">
-          <Line data={perHour} options={{ ...options, interaction: { mode: 'index', intersect: false } }} />
+          <Line
+            data={perHour}
+            options={{ ...options, interaction: { mode: 'index', intersect: false } }}
+          />
         </div>
       </div>
       <div className="cc-chart">
@@ -101,7 +139,11 @@ const OpsCharts = ({ summary, dark }) => {
       <div className="cc-chart">
         <h3>Top dishes (units)</h3>
         <div className="cc-chart-body">
-          {summary.topDishes.length ? <Bar data={dishes} options={dishOptions} /> : <p className="cc-empty">No orders yet</p>}
+          {summary.topDishes.length ? (
+            <Bar data={dishes} options={dishOptions} />
+          ) : (
+            <p className="cc-empty">No orders yet</p>
+          )}
         </div>
       </div>
     </section>

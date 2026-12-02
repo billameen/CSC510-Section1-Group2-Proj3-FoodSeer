@@ -11,7 +11,16 @@ import {
 } from 'chart.js';
 
 // Registered once for every Command Center chart. Filler is for the sparklines.
-ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  Filler,
+  Tooltip,
+  Legend,
+);
 
 // Categorical slots 1 and 2 of the reference palette (validated for
 // colorblind separation), stepped for each surface. Text and grid stay in

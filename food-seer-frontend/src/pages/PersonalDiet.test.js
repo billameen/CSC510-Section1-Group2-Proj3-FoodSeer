@@ -24,7 +24,12 @@ jest.mock('../services/api', () => ({
 }));
 
 const food = (id, foodName, allergies = [], calories = 300) => ({
-  id, foodName, allergies, calories, price: 8, amount: 5,
+  id,
+  foodName,
+  allergies,
+  calories,
+  price: 8,
+  amount: 5,
 });
 
 const BUDGET = {
@@ -40,15 +45,28 @@ const BUDGET = {
 // What the server sends for a customer who saved "PEANUTS": it has already
 // left out the peanut dishes and says how many.
 const recommendation = (foods, excludedForAllergens) => ({
-  foods, budget: BUDGET, budgetApplied: true, excludedForMissingCalories: 0, excludedForAllergens,
+  foods,
+  budget: BUDGET,
+  budgetApplied: true,
+  excludedForMissingCalories: 0,
+  excludedForAllergens,
 });
 
 const customer = (dietaryRestrictions) => ({
-  id: 7, username: 'dieter', role: 'ROLE_CUSTOMER', costPreference: 'no-limit',
-  dietaryRestrictions, dailyCalorieGoal: 2000,
+  id: 7,
+  username: 'dieter',
+  role: 'ROLE_CUSTOMER',
+  costPreference: 'no-limit',
+  dietaryRestrictions,
+  dailyCalorieGoal: 2000,
 });
 
-const renderPage = () => render(<MemoryRouter><PersonalDiet /></MemoryRouter>);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <PersonalDiet />
+    </MemoryRouter>,
+  );
 
 describe('PersonalDiet', () => {
   beforeEach(() => {
@@ -64,21 +82,24 @@ describe('PersonalDiet', () => {
     // shows the page has no allergy check of its own left to hide it: what
     // the server returns is what the customer sees.
     getFoodsWithinCalorieBudget.mockResolvedValue(
-      recommendation([food(1, 'GARDEN SALAD'), food(2, 'MILK CAKE', ['MILK'])], 3)
+      recommendation([food(1, 'GARDEN SALAD'), food(2, 'MILK CAKE', ['MILK'])], 3),
     );
 
     renderPage();
 
     expect(await screen.findByText('GARDEN SALAD')).toBeInTheDocument();
     expect(screen.getByText('MILK CAKE')).toBeInTheDocument();
-    expect(screen.getByText(/3 menu item\(s\) are excluded for matching your saved allergies or diet/))
-      .toBeInTheDocument();
+    expect(
+      screen.getByText(/3 menu item\(s\) are excluded for matching your saved allergies or diet/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Save your allergies to update this list/)).not.toBeInTheDocument();
   });
 
   test('offers the vegan and vegetarian diets and shows a saved diet as ticked, not as a custom allergy', async () => {
     getCurrentUser.mockResolvedValue(customer('PEANUTS, VEGAN'));
-    getFoodsWithinCalorieBudget.mockResolvedValue(recommendation([food(1, 'TOFU BOWL', ['SOY'])], 18));
+    getFoodsWithinCalorieBudget.mockResolvedValue(
+      recommendation([food(1, 'TOFU BOWL', ['SOY'])], 18),
+    );
 
     renderPage();
 
@@ -91,7 +112,7 @@ describe('PersonalDiet', () => {
   test('an unsaved change says to save, and saving reloads the list from the server', async () => {
     getCurrentUser.mockResolvedValue(customer('PEANUTS'));
     getFoodsWithinCalorieBudget.mockResolvedValueOnce(
-      recommendation([food(1, 'GARDEN SALAD'), food(2, 'CHEESE PIZZA', ['MILK'])], 2)
+      recommendation([food(1, 'GARDEN SALAD'), food(2, 'CHEESE PIZZA', ['MILK'])], 2),
     );
 
     renderPage();
@@ -104,7 +125,9 @@ describe('PersonalDiet', () => {
     expect(screen.getByText(/Save your allergies to update this list/)).toBeInTheDocument();
 
     getCurrentUser.mockResolvedValue(customer('PEANUTS, VEGAN'));
-    getFoodsWithinCalorieBudget.mockResolvedValueOnce(recommendation([food(1, 'GARDEN SALAD')], 19));
+    getFoodsWithinCalorieBudget.mockResolvedValueOnce(
+      recommendation([food(1, 'GARDEN SALAD')], 19),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Save Allergies' }));
 
     expect(updateUserPreferences).toHaveBeenCalledWith('no-limit', 'PEANUTS, VEGAN', 2000);

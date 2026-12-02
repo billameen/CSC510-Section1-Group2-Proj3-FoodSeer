@@ -99,21 +99,29 @@ const MealPlanner = () => {
   const handleGenerate = (e) => {
     e.preventDefault();
     const body = { skipMeals: settings.skipMeals };
-    if (settings.dailyCalorieTarget !== '') body.dailyCalorieTarget = Number(settings.dailyCalorieTarget);
+    if (settings.dailyCalorieTarget !== '')
+      body.dailyCalorieTarget = Number(settings.dailyCalorieTarget);
     if (settings.weeklyPriceCap !== '') {
       body.weeklyPriceCap = Number(settings.weeklyPriceCap);
     } else if (plan) {
       body.weeklyPriceCap = 0; // cleared on an existing plan: remove the cap
     }
     setTweakResult(null);
-    run('generate', () => generateMealPlan(body),
-      plan ? 'Week replanned. Locked, ordered and eaten meals stayed put.' : 'Your week is planned.');
+    run(
+      'generate',
+      () => generateMealPlan(body),
+      plan
+        ? 'Week replanned. Locked, ordered and eaten meals stayed put.'
+        : 'Your week is planned.',
+    );
   };
 
   const toggleSkip = (mealType) => {
     setSettings((s) => ({
       ...s,
-      skipMeals: s.skipMeals.includes(mealType) ? s.skipMeals.filter((m) => m !== mealType) : [...s.skipMeals, mealType],
+      skipMeals: s.skipMeals.includes(mealType)
+        ? s.skipMeals.filter((m) => m !== mealType)
+        : [...s.skipMeals, mealType],
     }));
   };
 
@@ -130,16 +138,25 @@ const MealPlanner = () => {
     run(slotKey(date, mealType), () => lockPlannedMeal(plan.id, date, mealType, locked));
 
   const handleOrder = (date, mealType) =>
-    run(slotKey(date, mealType), () => orderPlannedMeal(plan.id, date, mealType),
-      `Ordered ${weekdayLong(date)} ${mealLabel(mealType).toLowerCase()}. Track it under My Orders.`);
+    run(
+      slotKey(date, mealType),
+      () => orderPlannedMeal(plan.id, date, mealType),
+      `Ordered ${weekdayLong(date)} ${mealLabel(mealType).toLowerCase()}. Track it under My Orders.`,
+    );
 
   const handleOrderDay = (date) =>
-    run(`day|${date}`, () => orderPlannedDay(plan.id, date),
-      `Ordered ${weekdayLong(date)}'s meals as one order. Track it under My Orders.`);
+    run(
+      `day|${date}`,
+      () => orderPlannedDay(plan.id, date),
+      `Ordered ${weekdayLong(date)}'s meals as one order. Track it under My Orders.`,
+    );
 
   const handleEaten = (date, mealType) =>
-    run(slotKey(date, mealType), () => markPlannedMealEaten(plan.id, date, mealType),
-      `${mealLabel(mealType)} logged for today's calories.`);
+    run(
+      slotKey(date, mealType),
+      () => markPlannedMealEaten(plan.id, date, mealType),
+      `${mealLabel(mealType)} logged for today's calories.`,
+    );
 
   const handleDragStart = (e, date, mealType) => {
     dragged.current = { date, mealType };
@@ -154,7 +171,9 @@ const MealPlanner = () => {
     if (!from || (from.date === date && from.mealType === mealType)) {
       return;
     }
-    run(slotKey(date, mealType), () => movePlannedMeal(plan.id, from.date, from.mealType, date, mealType));
+    run(slotKey(date, mealType), () =>
+      movePlannedMeal(plan.id, from.date, from.mealType, date, mealType),
+    );
   };
 
   const handleTweak = async (e) => {
@@ -170,9 +189,11 @@ const MealPlanner = () => {
       setTweakText('');
     } catch (err) {
       setTweakResult(null);
-      setError(err.status === 503
-        ? 'The assistant is offline right now. Your plan is unchanged, and you can still edit it by hand.'
-        : err.message);
+      setError(
+        err.status === 503
+          ? 'The assistant is offline right now. Your plan is unchanged, and you can still edit it by hand.'
+          : err.message,
+      );
     } finally {
       setBusy(null);
     }
@@ -191,7 +212,11 @@ const MealPlanner = () => {
       <div className="recommendations-header">
         <div>
           <h1 className="recommendations-title">Weekly Meal Planner</h1>
-          {plan && <p className="mp-muted">Week of {weekdayLong(plan.weekStart)}, {dayOfMonth(plan.weekStart)}</p>}
+          {plan && (
+            <p className="mp-muted">
+              Week of {weekdayLong(plan.weekStart)}, {dayOfMonth(plan.weekStart)}
+            </p>
+          )}
         </div>
         <div className="header-actions">
           <button type="button" className="nav-button" onClick={() => navigate('/personal-diet')}>
@@ -200,14 +225,23 @@ const MealPlanner = () => {
         </div>
       </div>
 
-      {error && <div className="error-message mp-message" role="alert">{error}</div>}
-      {notice && <div className="mp-notice mp-message" role="status">{notice}</div>}
+      {error && (
+        <div className="error-message mp-message" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mp-notice mp-message" role="status">
+          {notice}
+        </div>
+      )}
 
       <form className="user-info-card mp-settings" onSubmit={handleGenerate}>
         <h2>{plan ? 'Plan settings' : 'Plan my week'}</h2>
         <p className="mp-muted">
-          Only dishes that are in stock and safe for your saved allergies are planned. Blank fields start from your
-          Personal Diet goal and budget preference; clearing the cap on a planned week removes it.
+          Only dishes that are in stock and safe for your saved allergies are planned. Blank fields
+          start from your Personal Diet goal and budget preference; clearing the cap on a planned
+          week removes it.
         </p>
         <div className="mp-settings-row">
           <label>
@@ -260,7 +294,9 @@ const MealPlanner = () => {
             </p>
             {plan.warnings.length > 0 && (
               <ul className="mp-warnings">
-                {plan.warnings.map((w) => <li key={w}>{w}</li>)}
+                {plan.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
               </ul>
             )}
           </section>
@@ -276,14 +312,26 @@ const MealPlanner = () => {
                 placeholder='e.g. "cheaper, no fish, and skip breakfast"'
                 onChange={(e) => setTweakText(e.target.value)}
               />
-              <button type="submit" className="nav-button" disabled={busy != null || !tweakText.trim()}>
+              <button
+                type="submit"
+                className="nav-button"
+                disabled={busy != null || !tweakText.trim()}
+              >
                 {busy === 'tweak' ? 'Thinking…' : 'Adjust'}
               </button>
             </div>
             {tweakResult && (
               <ul className="mp-tweak-result">
-                {tweakResult.applied.map((a) => <li key={a} className="mp-applied">✓ {a}</li>)}
-                {tweakResult.ignored.map((i) => <li key={i} className="mp-muted">{i}</li>)}
+                {tweakResult.applied.map((a) => (
+                  <li key={a} className="mp-applied">
+                    ✓ {a}
+                  </li>
+                ))}
+                {tweakResult.ignored.map((i) => (
+                  <li key={i} className="mp-muted">
+                    {i}
+                  </li>
+                ))}
               </ul>
             )}
           </form>
@@ -291,7 +339,7 @@ const MealPlanner = () => {
           <div className="mp-grid" role="table" aria-label="This week's meals">
             {plan.days.map((day) => {
               const orderable = day.meals.some((m) => canOrder(m, day.date, today));
-              const width = Math.min(100, (day.calories / day.target) * 100 / 1.3);
+              const width = Math.min(100, ((day.calories / day.target) * 100) / 1.3);
               return (
                 <div
                   key={day.date}
@@ -302,7 +350,8 @@ const MealPlanner = () => {
                 >
                   <div className="mp-day-head" role="row">
                     <div className="mp-day-name">
-                      {weekdayShort(day.date)} <span className="mp-muted">{dayOfMonth(day.date)}</span>
+                      {weekdayShort(day.date)}{' '}
+                      <span className="mp-muted">{dayOfMonth(day.date)}</span>
                     </div>
                     <div
                       className="mp-bar"
@@ -324,7 +373,9 @@ const MealPlanner = () => {
                     </div>
                     {day.warnings.length > 0 && (
                       <ul className="mp-day-warnings">
-                        {day.warnings.map((w) => <li key={w}>{w}</li>)}
+                        {day.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
                       </ul>
                     )}
                     {orderable && (

@@ -1,0 +1,10 @@
+{
+  "root": true,
+  "extends": ["eslint:recommended", "react-app"],
+  "rules": {
+    "eqeqeq": ["error", "smart"],
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-unused-vars": ["error", { "args": "none", "ignoreRestSiblings": true }]
+  }
+}

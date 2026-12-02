@@ -86,7 +86,10 @@ export const request = async (path, { method = 'GET', body, auth = true, fallbac
   }
 
   if (!response.ok) {
-    const message = await readErrorMessage(response, fallbackError || `Request failed (${response.status})`);
+    const message = await readErrorMessage(
+      response,
+      fallbackError || `Request failed (${response.status})`,
+    );
     const error = new Error(message);
     error.status = response.status;
     throw error;
@@ -171,7 +174,11 @@ export const getCurrentUser = async () => {
   }
 };
 
-export const updateUserPreferences = async (costPreference, dietaryRestrictions, dailyCalorieGoal = null) => {
+export const updateUserPreferences = async (
+  costPreference,
+  dietaryRestrictions,
+  dailyCalorieGoal = null,
+) => {
   try {
     return await request('/api/users/me/preferences', {
       method: 'PUT',
@@ -186,7 +193,9 @@ export const updateUserPreferences = async (costPreference, dietaryRestrictions,
 
 export const getCalorieBudget = async () => {
   try {
-    return await request('/api/users/me/calorieBudget', { fallbackError: 'Failed to fetch calorie budget' });
+    return await request('/api/users/me/calorieBudget', {
+      fallbackError: 'Failed to fetch calorie budget',
+    });
   } catch (error) {
     console.error('Get calorie budget error:', error);
     throw error;
@@ -196,7 +205,9 @@ export const getCalorieBudget = async () => {
 // fetches the signed-in user's per-day calorie consumption history, most recent day first
 export const getCalorieHistory = async () => {
   try {
-    return await request('/api/users/me/calorieHistory', { fallbackError: 'Failed to fetch calorie history' });
+    return await request('/api/users/me/calorieHistory', {
+      fallbackError: 'Failed to fetch calorie history',
+    });
   } catch (error) {
     // the History page shows its own error state
     console.error('Get calorie history error:', error);
@@ -306,7 +317,11 @@ export const getFoodById = async (id) => {
 
 export const createFood = async (foodData) => {
   try {
-    return await request('/api/foods', { method: 'POST', body: foodData, fallbackError: 'Failed to create food' });
+    return await request('/api/foods', {
+      method: 'POST',
+      body: foodData,
+      fallbackError: 'Failed to create food',
+    });
   } catch (error) {
     console.error('Create food error:', error);
     throw error;
@@ -329,7 +344,10 @@ export const updateFood = async (foodData) => {
 export const deleteFood = async (id) => {
   try {
     // 409 carries the reason (the food is in an unfulfilled order).
-    return await request(`/api/foods/${id}`, { method: 'DELETE', fallbackError: 'Failed to delete food' });
+    return await request(`/api/foods/${id}`, {
+      method: 'DELETE',
+      fallbackError: 'Failed to delete food',
+    });
   } catch (error) {
     console.error('Delete food error:', error);
     throw error;
@@ -383,7 +401,9 @@ export const getMyOrders = async () => {
 
 export const getFulfilledOrders = async () => {
   try {
-    return await request('/api/orders/fulfilledOrders', { fallbackError: 'Failed to fetch fulfilled orders' });
+    return await request('/api/orders/fulfilledOrders', {
+      fallbackError: 'Failed to fetch fulfilled orders',
+    });
   } catch (error) {
     console.error('Get fulfilled orders error:', error);
     throw error;
@@ -392,7 +412,9 @@ export const getFulfilledOrders = async () => {
 
 export const getUnfulfilledOrders = async () => {
   try {
-    return await request('/api/orders/unfulfilledOrders', { fallbackError: 'Failed to fetch unfulfilled orders' });
+    return await request('/api/orders/unfulfilledOrders', {
+      fallbackError: 'Failed to fetch unfulfilled orders',
+    });
   } catch (error) {
     console.error('Get unfulfilled orders error:', error);
     throw error;
@@ -410,7 +432,11 @@ export const getOrderById = async (id) => {
 
 export const createOrder = async (orderData) => {
   try {
-    return await request('/api/orders', { method: 'POST', body: orderData, fallbackError: 'Failed to create order' });
+    return await request('/api/orders', {
+      method: 'POST',
+      body: orderData,
+      fallbackError: 'Failed to create order',
+    });
   } catch (error) {
     console.error('Create order error:', error);
     throw error;
@@ -480,7 +506,10 @@ export const updateUserRole = async (id, role) => {
 
 export const deleteUser = async (id) => {
   try {
-    const result = await request(`/api/users/${id}`, { method: 'DELETE', fallbackError: 'Failed to delete user' });
+    const result = await request(`/api/users/${id}`, {
+      method: 'DELETE',
+      fallbackError: 'Failed to delete user',
+    });
     return result === null ? { success: true } : result;
   } catch (error) {
     console.error('Delete user error:', error);
@@ -546,7 +575,10 @@ export const getAllergyHandoffStatus = async (orderId) => {
 };
 
 export const claimOrder = async (orderId) => {
-  return request(`/api/orders/${orderId}/claim`, { method: 'POST', fallbackError: 'Failed to claim order' });
+  return request(`/api/orders/${orderId}/claim`, {
+    method: 'POST',
+    fallbackError: 'Failed to claim order',
+  });
 };
 
 export const updateOrderStatus = async (orderId, status, username) => {
@@ -564,7 +596,9 @@ export const updateOrderStatus = async (orderId, status, username) => {
 
 export const getAvailableOrders = async () => {
   try {
-    return await request('/api/orders/availableOrders', { fallbackError: 'Failed to fetch available orders' });
+    return await request('/api/orders/availableOrders', {
+      fallbackError: 'Failed to fetch available orders',
+    });
   } catch (error) {
     console.error('Get available orders error:', error);
     throw error;
@@ -657,12 +691,17 @@ export const acknowledgeNotification = async (notificationId) => {
 
 // Live updates (M6): trade the JWT for a single-use ticket to open the stream.
 export const getStreamTicket = async () => {
-  return request('/api/stream/ticket', { method: 'POST', fallbackError: 'Failed to start live updates' });
+  return request('/api/stream/ticket', {
+    method: 'POST',
+    fallbackError: 'Failed to start live updates',
+  });
 };
 
 // An order's timeline, oldest first.
 export const getOrderEvents = async (orderId) => {
-  return request(`/api/orders/${orderId}/events`, { fallbackError: 'Failed to load the order timeline' });
+  return request(`/api/orders/${orderId}/events`, {
+    fallbackError: 'Failed to load the order timeline',
+  });
 };
 
 // Staff: Command Center numbers for a window (today, 24h or 7d).
@@ -685,13 +724,19 @@ const mealPath = (planId, date, mealType) =>
 // The customer's plan for the week holding weekStart (this week if omitted). 404 if none yet.
 export const getCurrentMealPlan = async (weekStart) => {
   const query = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
-  return request(`/api/meal-plans/current${query}`, { fallbackError: 'Failed to load your meal plan' });
+  return request(`/api/meal-plans/current${query}`, {
+    fallbackError: 'Failed to load your meal plan',
+  });
 };
 
 // Plans or replans a week. settings may hold weekStart, dailyCalorieTarget,
 // weeklyPriceCap (0 removes the cap), maxRepeats, avoidFoodIds, preferFoodIds, skipMeals.
 export const generateMealPlan = async (settings = {}) => {
-  return request('/api/meal-plans', { method: 'POST', body: settings, fallbackError: 'Failed to plan your week' });
+  return request('/api/meal-plans', {
+    method: 'POST',
+    body: settings,
+    fallbackError: 'Failed to plan your week',
+  });
 };
 
 export const swapPlannedMeal = async (planId, date, mealType) => {
