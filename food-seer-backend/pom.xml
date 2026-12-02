@@ -304,6 +304,23 @@
         </configuration>
       </plugin>
 
+      <!-- Generated docs: mvn javadoc:javadoc writes target/reports/apidocs.
+           The "Docs" workflow publishes it to GitHub Pages. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.11.2</version>
+        <configuration>
+          <doclint>none</doclint>
+          <quiet>true</quiet>
+          <doctitle>Food Seer API reference</doctitle>
+          <windowtitle>Food Seer API reference</windowtitle>
+          <links>
+            <link>https://docs.oracle.com/en/java/javase/21/docs/api/</link>
+          </links>
+        </configuration>
+      </plugin>
+
       <!-- ✅ JaCoCo Coverage -->
       <plugin>
         <groupId>org.jacoco</groupId>
