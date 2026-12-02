@@ -7,7 +7,11 @@
 [![codecov](https://codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/branch/development/graph/badge.svg)](https://app.codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE.md)
 
-[![Food Seer teaser](TEASER_THUMBNAIL_IMAGE_URL)](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
+## 🎬 Teaser
+
+[![Food Seer teaser: click to watch on YouTube](https://img.youtube.com/vi/LPbESfwvYXQ/maxresdefault.jpg)](https://youtu.be/LPbESfwvYXQ)
+
+[🎬 Food-Seer- Teaser video](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
 
 ---
 
@@ -155,7 +159,13 @@ docker compose up --build     # app on http://localhost:3000
 ---
 
 ## 🎥 Demo Video
-See the application in action:
+See the application in action.
+
+**Project 3 feature walkthrough:** the grounded, allergy-safe AI assistant (M4) and the weekly meal planner (M7). Click to watch on YouTube.
+
+[![Food Seer Project 3 feature walkthrough](https://img.youtube.com/vi/LkgLePQRX4Y/maxresdefault.jpg)](https://youtu.be/LkgLePQRX4Y)
+
+Earlier demos:
 
 - [▶️ Fall 2025 demo video](https://github.com/rishi082000/CSC510-Section2-Group7-Proj3/blob/main/doc/DEMO.mkv) (in the original repo)
 - [▶️ Group 5 demo video](https://vimeo.com/1237853833?share=copy&fl=sv&fe=ci)
