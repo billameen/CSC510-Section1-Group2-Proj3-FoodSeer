@@ -1,11 +1,18 @@
 # 🍽️ Food Seer - Smart Meal Recommendation System 🍽️
 
 [![Build & Test](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/run-tests.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/run-tests.yml?query=branch%3Adevelopment)
+[![Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/badges/tests.json)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/run-tests.yml?query=branch%3Adevelopment)
+[![codecov](https://codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/branch/development/graph/badge.svg)](https://app.codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer)
+[![Style: Checkstyle](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/style.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/style.yml?query=branch%3Adevelopment)
+[![Format: Spotless + Prettier](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/format.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/format.yml?query=branch%3Adevelopment)
+[![Lint: ESLint](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/lint.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/lint.yml?query=branch%3Adevelopment)
+[![Mutation Tests](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/mutation.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/mutation.yml?query=branch%3Adevelopment)
+[![Mutation score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/badges/mutation.json)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/mutation.yml?query=branch%3Adevelopment)
 [![M0 Eval](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/m0-eval.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/m0-eval.yml?query=branch%3Adevelopment)
 [![Chat Safety Eval](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/chat-eval.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/chat-eval.yml?query=branch%3Adevelopment)
 [![Safe Menu Eval](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/safe-menu-eval.yml/badge.svg?branch=development)](https://github.com/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/actions/workflows/safe-menu-eval.yml?query=branch%3Adevelopment)
-[![codecov](https://codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer/branch/development/graph/badge.svg)](https://app.codecov.io/gh/billameen/CSC510-Section1-Group2-Proj3-FoodSeer)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE.md)
+[![DOI](https://zenodo.org/badge/1454754702.svg)](https://zenodo.org/badge/latestdoi/1454754702)
 
 [![Food Seer teaser](TEASER_THUMBNAIL_IMAGE_URL)](https://vimeo.com/1237864579?share=copy&fl=sv&fe=ci)
 
@@ -60,6 +67,7 @@ The **M0 Eval** badge above fails whenever the claim fails, with no tuning to pa
 - [🎓 Academic Paper Guidance](#-academic-paper-guidance)
 - [🤝 Contribution Guidelines](#-contribution-guidelines)
 - [📈 Code Coverage](#-code-coverage)
+- [🧹 Code Quality](#-code-quality)
 - [🌐 Future Scope](#-future-scope)
 - [🙌 Contributors](#-contributors)
 - [🙏 Acknowledgements](#-acknowledgements)
@@ -216,7 +224,21 @@ Measured on November 29, 2026:
 | Backend (JaCoCo) | 864 | 94.1% | 87.1% | `cd food-seer-backend && mvn test`; report in `target/site/jacoco/` |
 | Frontend (Jest) | 88 | 32.5% | 27.2% | `cd food-seer-frontend && npm test -- --coverage --watchAll=false` |
 
-`mvn test` leaves out the Selenium tests (tagged `e2e`, run with `mvn test -Pe2e`), which drive the running app in a browser. CI uploads both reports to Codecov on every push, so the badge above has the current numbers.
+`mvn test` leaves out the Selenium tests (tagged `e2e`, run with `mvn test -Pe2e`), which drive the running app in a browser. CI uploads both reports to Codecov on every push, so the badge above has the current numbers. The badge is lower than the backend's 94.1% because it is one figure for the backend and frontend together: Codecov adds up the covered lines of both reports, and the frontend's 32.5% pulls the total down.
+
+## 🧹 Code Quality
+
+Each tool runs in CI on every push and pull request and has a badge at the top of this page.
+
+| Kind | Tool | Config | Run it locally |
+| :- | :- | :- | :- |
+| Style checker | Checkstyle (backend) | [`food-seer-backend/config/checkstyle.xml`](food-seer-backend/config/checkstyle.xml) | `cd food-seer-backend && mvn checkstyle:check` |
+| Formatter | Spotless (backend) | `spotless-maven-plugin` in [`pom.xml`](food-seer-backend/pom.xml) | `mvn spotless:check`, fix with `mvn spotless:apply` |
+| Formatter | Prettier (frontend) | [`food-seer-frontend/.prettierrc.json`](food-seer-frontend/.prettierrc.json) | `cd food-seer-frontend && npm run format:check`, fix with `npm run format` |
+| Syntax checker | ESLint (frontend) | [`food-seer-frontend/.eslintrc.json`](food-seer-frontend/.eslintrc.json) | `cd food-seer-frontend && npm run lint` |
+| Mutation testing | PITest (backend) | `pitest-maven` in [`pom.xml`](food-seer-backend/pom.xml) | `cd food-seer-backend && mvn test-compile org.pitest:pitest-maven:mutationCoverage` |
+
+PITest mutates the order lifecycle and live-update classes (`OrderServiceImpl`, `OrderStateMachine`, `DriverStatsImpl`, `OrderEventRecorder`, `OutboxDispatcher`, `StreamTicketService`); the workflow fails below a 90% mutation score. The **Tests** and **Mutation score** badges are read from JSON that CI writes to the `badges` branch on each push to `development`.
 
 ---
 
